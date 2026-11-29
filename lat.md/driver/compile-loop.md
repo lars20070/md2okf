@@ -20,7 +20,7 @@ Each iteration is one fresh agent turn, started with the agent's own first-turn 
 
 A first pass that leaves the hash unchanged is convergence, not failure: one iteration, equal hashes. Hitting the cap is a failure that names the document.
 
-A converged wiki must hold a concept, on a new run and on an extension alike, or the run fails as "still empty": nothing was compiled. [[src/md2okf/workbench.py#has_concept_page]] counts what OKF §3.2 calls a concept, a non-reserved `*.md` file outside dot-paths whose frontmatter sets a `type` YAML does not read as null. So the `index.md` and `log.md` that `init-okf.sh` writes are no content, and neither is a `README.md` the agent was told to leave alone.
+A converged wiki must hold a concept, on a new run and on an extension alike, or the run fails as "still empty": nothing was compiled. [[src/md2okf/workbench.py#has_concept_page]] counts what OKF §3.2 calls a concept, a non-reserved `*.md` file outside dot-paths whose frontmatter sets a `type` YAML does not read as null. It reads only regular files, so a symlink or FIFO the agent left is never opened (see [[workbench#Path safety]]). So the `index.md` and `log.md` that `init-okf.sh` writes are no content, and neither is a `README.md` the agent was told to leave alone.
 
 Once `-o` holds a concept, because the run continues a wiki or an earlier iteration mirrored one out, a turn that leaves none fails before it is mirrored. Mirroring propagates deletions, so mirroring that turn would wipe the last good copy.
 

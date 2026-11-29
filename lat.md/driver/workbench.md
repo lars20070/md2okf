@@ -65,7 +65,7 @@ This is a different question from whether a sandbox may be replaced (see [[sandb
 - The block ends at a line that is exactly `---`, so an indented `---` inside a block scalar does not end it.
 - Only unindented keys count: a marker present only as a nested key is no marker. The lines below a key belong to it, and a scalar continued on them is folded into one value, as YAML folds it: `0.3` continued by an indented `beta` declares `"0.3 beta"`, as okfctl reads it too. Test: [[tests/test_workbench.py#test_a_continued_marker_is_refused_with_its_whole_value]].
 - A sequence may start at its key's own indentation (`x-owners:` then `- docs-team`), as YAML allows; it is not a stray top-level item.
-- An inline comment is not part of the value, and matching quotes are removed.
+- An inline comment is not part of the value, and matching quotes are removed. Inside a flow collection written over several lines, a comment between entries ends only its own line, as YAML allows, so an owner's commented `x-owner: { … }` beside the marker is read whole. Anywhere else a comment ends the value.
 - A marker the reader cannot determine is never accepted: a block scalar, a nested value, an anchor or tag before it, or a scalar continued past a comment.
 - A duplicate top-level key, the marker or any other, is ambiguous, since §4 forbids producers to write one. The driver refuses adoption and names the key; the guard reports a finding.
 - An unindented line that is neither a key, a comment nor part of the value above means the block is not a YAML mapping. The driver refuses adoption; the guard reports the line and trusts no value of that block.
@@ -77,6 +77,8 @@ One table of cases, [[tests/okf_marker_cases.py#marker_cases]], pins the rule in
 Two checks keep a run from reading through links or eating its own output, both decided before work starts.
 
 [[src/md2okf/workbench.py#reject_if_unsafe]] refuses a symlink or special file (device, socket, FIFO) as an input, a mirrored entry or a helper CLI file. Mirroring never creates or follows a symlink.
+
+[[src/md2okf/workbench.py#has_concept_page]] reads the agent's wiki after every turn, before mirror-out can refuse what it holds. The workspace mount accepts a FIFO from the guest, and a read of one with no writer never returns. So [[src/md2okf/workbench.py#_read_regular_text]] opens without following a link or waiting, and reads only when the open descriptor is a regular file. Tests: [[tests/test_workbench.py#test_a_fifo_the_agent_left_is_skipped_without_blocking]] and [[tests/test_workbench.py#test_a_symlinked_page_is_not_followed]].
 
 [[src/md2okf/workbench.py#check_no_overlap]] refuses when any two of the inputs, the spec, the output and the workbench resolve to the same path or nest. Otherwise an output inside an input would be compiled as input, or copied into itself.
 

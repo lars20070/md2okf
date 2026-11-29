@@ -374,6 +374,36 @@ def test_a_line_that_is_no_key_makes_the_page_unreadable(tmp_path):
     assert "title: beans.md" not in result.stdout  # no value of an unreadable block is trusted
 
 
+@pytest.mark.parametrize(
+    "lines",
+    [
+        {"tags": "tags: [coffee, # the main one\n  brewing]"},
+        {"tags": "tags: [\n  coffee, # the main one\n  # brewing comes later\n  brewing,\n  ]"},
+        {"x_owner": "x-owner: {\n  team: docs, # owner\n  ticket: ABC-123\n  }"},
+        {"x_owner": "x-owner: &owner [docs, # the team\n  data]"},
+    ],
+    ids=["tags", "comment-only-line", "extension-mapping", "anchored-extension"],
+)
+def test_a_comment_between_flow_entries_passes(tmp_path, lines):
+    """Regression: YAML allows a comment between a flow collection's entries, which made the page unreadable."""
+    result = _check(tmp_path, page=_page(**lines))
+    assert result.returncode == 0, result.stdout + result.stderr
+
+
+@pytest.mark.parametrize(
+    "line",
+    ["tags: [coffee] # closed\n  brewing", "title: Beans # done\n  and more"],
+    ids=["after-a-closed-collection", "plain-scalar"],
+)
+def test_a_value_continued_past_a_comment_is_unreadable(tmp_path, line):
+    """Outside a flow collection a comment ends the value, so YAML rejects the line after it, and so does the guard."""
+    key = line.partition(":")[0]
+    first_line = line.split("\n", 1)[0]
+    result = _check(tmp_path, page=_page(**{key: line}))
+    assert result.returncode == 1
+    assert f"frontmatter: beans.md has the line {first_line!r}" in result.stdout
+
+
 def test_an_empty_marker_is_reported_as_written(tmp_path):
     result = _check(tmp_path, index="---\nokf_version:\n---\n")
     assert result.returncode == 1

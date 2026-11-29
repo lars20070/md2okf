@@ -37,10 +37,11 @@ passing it silently. It reads the bundle-root marker by the same rule as the
 driver's adoption check (md2okf.workbench): the block ends at a line that is
 exactly `---`; only unindented keys count, and the lines below a key belong to
 it, a continued scalar folded into one value and a sequence allowed at the
-key's own indentation; an inline comment is not part of a value, and matching
-quotes are removed; a marker it cannot determine never matches; a repeated
-top-level key is a finding; and a line that belongs nowhere makes the block
-unreadable. tests/okf_marker_cases.py pins both readers to one table.
+key's own indentation; a comment is not part of a value, whether inline or
+between a flow collection's entries, and matching quotes are removed; a
+marker it cannot determine never matches; a repeated top-level key is a
+finding; and a line that belongs nowhere makes the block unreadable.
+tests/okf_marker_cases.py pins both readers to one table.
 """
 
 from __future__ import annotations
@@ -105,15 +106,19 @@ class Frontmatter:
     unreadable: list[str]
 
 
-def comment_start(value: str) -> int:
+def scan_comment(value: str) -> tuple[int, int]:
     """Where a YAML comment starts in `value` -- a `#` after whitespace, outside any quoted scalar -- or its length.
 
     A quote opens a quoted scalar only where a scalar can start -- at the start
     of the value, or after a flow indicator or a `:` -- so the apostrophe in
-    `don't` opens nothing. A quoted scalar may span lines.
+    `don't` opens nothing. A quoted scalar may span lines. The second number
+    is how many flow brackets open, net, before that point: it means
+    something only inside a flow collection, where an unquoted `[`, `{`, `]`
+    or `}` is always an indicator.
     """
     quote = ""
     can_open = True
+    depth = 0
     index = 0
     while index < len(value):
         char = value[index]
@@ -131,11 +136,20 @@ def comment_start(value: str) -> int:
         if char in "\"'" and can_open:
             quote = char
         elif char == "#" and (index == 0 or value[index - 1] in " \t\n"):
-            return index
+            return index, depth
+        elif char in "[{":
+            depth += 1
+        elif char in "]}":
+            depth -= 1
         if char not in " \t\n":
             can_open = char in "[{,:"
         index += 1
-    return len(value)
+    return len(value), depth
+
+
+def comment_start(value: str) -> int:
+    """Where a YAML comment starts in `value`, or its length (see scan_comment)."""
+    return scan_comment(value)[0]
 
 
 def strip_comment(value: str) -> str:
@@ -143,17 +157,30 @@ def strip_comment(value: str) -> str:
     return value[: comment_start(value)].rstrip()
 
 
+# A flow collection's opening bracket, past any anchor (`&a`) or tag (`!!seq`) before it.
+FLOW_START = re.compile(r"^(?:[&!]\S*\s+)*[\[{]")
+
+
 def fold_scalar(lines: list[str]) -> str | None:
     """Fold a scalar written over several lines into one, as YAML does: each line break becomes a space.
 
-    A comment ends a scalar, so anything but further comments after one makes
-    the value undeterminable: None.
+    A comment runs to the end of its line. Between the entries of a flow
+    collection that is all it does, so it is dropped and the collection reads
+    on, as YAML allows. Anywhere else it ends the value, so anything but
+    further comments after one makes the value undeterminable: None.
     """
-    joined = "\n".join(line.strip() for line in lines if line.strip())
-    cut = comment_start(joined)
-    if any(line and not line.startswith("#") for line in joined[cut:].split("\n")[1:]):
+    rest = "\n".join(line.strip() for line in lines if line.strip())
+    flow = FLOW_START.match(rest) is not None
+    kept, depth = "", 0
+    while rest:
+        cut, opened = scan_comment(rest)
+        kept, depth = kept + rest[:cut], depth + opened
+        rest = rest[cut:].partition("\n")[2]
+        if not (flow and depth > 0):
+            break
+    if any(line and not line.startswith("#") for line in rest.split("\n")):
         return None
-    return joined[:cut].strip().replace("\n", " ")
+    return kept.strip().replace("\n", " ")
 
 
 def is_item(line: str) -> bool:

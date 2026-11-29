@@ -63,8 +63,13 @@ and this project adheres to
   both readers to this rule.
 - **The gate reads page frontmatter as YAML does.** A list may start at its
   key's own indentation (`tags:` then `- coffee`), an owner's list nested
-  inside `generated` no longer hides the provenance, and a `type` behind an
-  anchor or a tag, such as `&kind null`, is judged by what YAML makes of it.
+  inside `generated` no longer hides the provenance, a `type` behind an
+  anchor or a tag, such as `&kind null`, is judged by what YAML makes of it,
+  and a comment between the entries of a list or mapping written over several
+  lines, such as `[one, # note` then `two]`, no longer fails the page.
+- **A FIFO the agent leaves in the wiki can no longer hang md2okf.** The
+  check for a concept page skips anything that is not a regular file, and
+  the copy out then refuses it as before.
 - **The instructions expand OKF as the Open Knowledge Format**, not the Open
   Knowledge Foundation.
 

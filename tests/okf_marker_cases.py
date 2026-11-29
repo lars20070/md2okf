@@ -10,7 +10,8 @@ tests/test_workbench.py and tests/test_frontmatter_guard.py:
 - only unindented keys count, and the lines below a key belong to it: a
   scalar continued on them is folded into one value, as YAML folds it, and a
   sequence may start at the key's own indentation;
-- an inline comment is not part of the value, and matching quotes are removed;
+- a comment is not part of a value, whether inline or between a flow
+  collection's entries, and matching quotes are removed;
 - a duplicate top-level key, the marker or any other, is ambiguous, so it is
   never accepted;
 - a marker the reader cannot determine (a block scalar, an anchor, a scalar
@@ -55,6 +56,11 @@ def marker_cases(version: str) -> list[MarkerCase]:
             True,
         ),
         MarkerCase(
+            "commented-flow-collection-beside-the-marker",
+            f'---\nokf_version: "{version}"\nx-owner: {{\n  team: docs, # owner\n  ticket: ABC-123\n  }}\n---\n',
+            True,
+        ),
+        MarkerCase(
             "indented-dashes-in-a-block-scalar",
             f'---\ndescription: |\n  Above the rule.\n  ---\n  Below the rule.\nokf_version: "{version}"\n---\n',
             True,
@@ -69,6 +75,7 @@ def marker_cases(version: str) -> list[MarkerCase]:
         MarkerCase("plain-scalar-continued", f"---\nokf_version: {version}\n  beta\n---\n", False),
         MarkerCase("quoted-scalar-continued", f'---\nokf_version: "{version}\n  beta"\n---\n', False),
         MarkerCase("continued-past-a-comment", f"---\nokf_version: {version} # curated\n  beta\n---\n", False),
+        MarkerCase("commented-flow-collection-marker", f'---\nokf_version: [ # the one\n  "{version}" ]\n---\n', False),
         MarkerCase("block-scalar", f"---\nokf_version: |-\n  {version}\n---\n", False),
         MarkerCase("anchored", f'---\nokf_version: &v "{version}"\n---\n', False),
         MarkerCase("duplicate-owner-key", f'---\nokf_version: "{version}"\nowner: a\nowner: b\n---\n', False),

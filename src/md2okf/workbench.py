@@ -302,23 +302,39 @@ def has_concept_page(directory: Path) -> bool:
     the agent was told to leave alone. A `type` that YAML reads as null does
     not count; the gate judges every other value. Dot-paths are not part of
     the bundle, judged relative to `directory`, which itself sits under
-    ~/.local/state in the workbench. Symlinks are not followed.
+    ~/.local/state in the workbench. Only regular files are read (see
+    _read_regular_text), since this runs on what the agent left, before
+    mirror-out refuses a symlink or special file.
     """
     for current, dirs, files in os.walk(directory):
         dirs[:] = [name for name in dirs if not name.startswith(".")]
         for name in files:
-            path = Path(current) / name
-            if name.startswith(".") or not name.endswith(".md") or name in RESERVED_NAMES or path.is_symlink():
+            if name.startswith(".") or not name.endswith(".md") or name in RESERVED_NAMES:
                 continue
             try:
-                frontmatter = _parse_simple_frontmatter(path.read_text(encoding="utf-8"))
+                text = _read_regular_text(Path(current) / name)
             except (OSError, UnicodeDecodeError):
                 continue
+            frontmatter = None if text is None else _parse_simple_frontmatter(text)
             if frontmatter is not None and any(
                 value is not None and value not in _YAML_NULLS for value in frontmatter.get("type", ())
             ):
                 return True
     return False
+
+
+def _read_regular_text(path: Path) -> str | None:
+    """`path`'s UTF-8 text if it is a regular file; None for a symlink, FIFO, socket or device.
+
+    Opened without following a symlink and without waiting, then checked on
+    the open descriptor, so a FIFO with no writer cannot block the driver and
+    nothing can be swapped in between the check and the read.
+    """
+    fd = os.open(path, os.O_RDONLY | os.O_NOFOLLOW | os.O_NONBLOCK)
+    with open(fd, encoding="utf-8") as handle:
+        if not stat.S_ISREG(os.fstat(fd).st_mode):
+            return None
+        return handle.read()
 
 
 def _clear_children(root: Path) -> None:
@@ -531,8 +547,8 @@ def _parse_simple_frontmatter(text: str) -> dict[str, list[str | None]] | None:
       the continuation of a scalar, which is folded into it as YAML folds it;
     - an unindented sequence item belongs to the key above when that key's
       own line holds no value, as YAML allows;
-    - an inline comment is not part of a value, and matching quotes are
-      removed;
+    - a comment is not part of a value, whether inline or between a flow
+      collection's entries, and matching quotes are removed;
     - a key written twice keeps both values, so the caller sees the ambiguity
       (§4: producers MUST NOT write duplicate keys).
 
@@ -590,17 +606,30 @@ def _scalar_value(inline: str, more: list[str]) -> str | None:
     return None if folded is None else _unquote(folded)
 
 
+# A flow collection's opening bracket, past any anchor (`&a`) or tag (`!!seq`) before it.
+_FLOW_START = re.compile(r"^(?:[&!]\S*\s+)*[\[{]")
+
+
 def _fold(lines: list[str]) -> str | None:
     """Fold a scalar written over several lines into one, as YAML does: each line break becomes a space.
 
-    A comment ends a scalar, so anything but further comments after one makes
-    the value undeterminable: None.
+    A comment runs to the end of its line. Between the entries of a flow
+    collection that is all it does, so it is dropped and the collection reads
+    on, as YAML allows. Anywhere else it ends the value, so anything but
+    further comments after one makes the value undeterminable: None.
     """
-    joined = "\n".join(line.strip() for line in lines if line.strip())
-    cut = _comment_start(joined)
-    if any(line and not line.startswith("#") for line in joined[cut:].split("\n")[1:]):
+    rest = "\n".join(line.strip() for line in lines if line.strip())
+    flow = _FLOW_START.match(rest) is not None
+    kept, depth = "", 0
+    while rest:
+        cut, opened = _scan_comment(rest)
+        kept, depth = kept + rest[:cut], depth + opened
+        rest = rest[cut:].partition("\n")[2]
+        if not (flow and depth > 0):
+            break
+    if any(line and not line.startswith("#") for line in rest.split("\n")):
         return None
-    return joined[:cut].strip().replace("\n", " ")
+    return kept.strip().replace("\n", " ")
 
 
 def _split_key(line: str) -> tuple[str, str] | None:
@@ -622,15 +651,19 @@ def _split_key(line: str) -> tuple[str, str] | None:
     return None
 
 
-def _comment_start(value: str) -> int:
+def _scan_comment(value: str) -> tuple[int, int]:
     """Where a YAML comment starts in `value` -- a `#` after whitespace, outside any quoted scalar -- or its length.
 
     A quote opens a quoted scalar only where a scalar can start -- at the
     start of the value, or after a flow indicator or a `:` -- so the
-    apostrophe in `don't` opens nothing. A quoted scalar may span lines.
+    apostrophe in `don't` opens nothing. A quoted scalar may span lines. The
+    second number is how many flow brackets open, net, before that point: it
+    means something only inside a flow collection, where an unquoted `[`,
+    `{`, `]` or `}` is always an indicator.
     """
     quote = ""
     can_open = True
+    depth = 0
     index = 0
     while index < len(value):
         char = value[index]
@@ -648,11 +681,20 @@ def _comment_start(value: str) -> int:
         if char in "\"'" and can_open:
             quote = char
         elif char == "#" and (index == 0 or value[index - 1] in " \t\n"):
-            return index
+            return index, depth
+        elif char in "[{":
+            depth += 1
+        elif char in "]}":
+            depth -= 1
         if char not in " \t\n":
             can_open = char in "[{,:"
         index += 1
-    return len(value)
+    return len(value), depth
+
+
+def _comment_start(value: str) -> int:
+    """Where a YAML comment starts in `value`, or its length (see _scan_comment)."""
+    return _scan_comment(value)[0]
 
 
 def _strip_comment(value: str) -> str:

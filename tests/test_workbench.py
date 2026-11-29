@@ -5,6 +5,7 @@ from __future__ import annotations
 import os
 import shutil
 import stat
+import threading
 from pathlib import Path
 
 import pytest
@@ -520,6 +521,31 @@ def test_markdown_without_a_type_is_no_concept_page(tmp_path):
     assert workbench.has_concept_page(tmp_path) is False
     _page(tmp_path / "page.md")
     assert workbench.has_concept_page(tmp_path) is True
+
+
+def test_a_symlinked_page_is_not_followed(tmp_path):
+    _page(tmp_path / "outside" / "x.md")
+    wiki = tmp_path / "wiki"
+    wiki.mkdir()
+    (wiki / "link.md").symlink_to(tmp_path / "outside" / "x.md")
+    assert workbench.has_concept_page(wiki) is False
+
+
+def test_a_fifo_the_agent_left_is_skipped_without_blocking(tmp_path):
+    """This runs on the agent's output before mirror-out refuses a FIFO, and a read with no writer never returns."""
+    fifo = tmp_path / "pending.md"
+    os.mkfifo(fifo)
+    result: list[bool] = []
+    worker = threading.Thread(target=lambda: result.append(workbench.has_concept_page(tmp_path)), daemon=True)
+    worker.start()
+    worker.join(timeout=10)
+    stuck = worker.is_alive()
+    if stuck:
+        with open(fifo, "w"):  # a writer releases the blocked reader, so the test fails instead of hanging
+            pass
+        worker.join()
+    assert not stuck, "has_concept_page blocked on a FIFO"
+    assert result == [False]
 
 
 def test_dot_paths_are_judged_relative_to_the_wiki_root(tmp_path):
