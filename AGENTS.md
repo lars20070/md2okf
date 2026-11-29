@@ -299,6 +299,10 @@ sandbox, run it as a pilot with its own `MD2OKF_SANDBOX_NAME` and a temporary
   against one.
 - `debug-third-party` — check for a known upstream bug before working around
   an error that looks like it's from a dependency.
+- `lat-md` — syntax and structure rules for writing `lat.md/` pages; written
+  by `lat init`, so never edit it to record project guidance.
+- `lat-md-upstream` — add, review and retire the `lat.md/upstream/` pages for
+  open upstream issues md2okf works around or switches tests off for.
 
 <!-- markdownlint-disable MD022 MD025 -->
 

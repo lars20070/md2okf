@@ -15,8 +15,9 @@ and this project adheres to
   the workaround in place and the checklist for removing it once a fix ships,
   and leaves in the change that adopts that fix. The first is
   [docker/sbx-releases#878](https://github.com/docker/sbx-releases/issues/878).
-  These are the graph's only forward-looking pages. Nothing changes for users
-  of `md2okf`: the wheel does not carry the graph.
+  These are the graph's only forward-looking pages. A `lat-md-upstream` skill
+  for Claude Code describes how to add, review and retire them. Nothing
+  changes for users of `md2okf`: the wheel does not carry the graph.
 
 ### Changed
 
