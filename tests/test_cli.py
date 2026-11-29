@@ -15,6 +15,9 @@ from md2okf import __version__, agents, cli, resources, sandbox, workbench
 
 PI_SANDBOX = workbench.sandbox_name("pi")
 
+# What a compile turn leaves behind: a concept (OKF §3.2), which the loop counts as content.
+CONCEPT_PAGE = "---\ntype: Chapter\ntitle: \"Page\"\n---\n# Page\n"
+
 
 def _md(tmp_path: Path, name: str = "doc.md") -> Path:
     path = tmp_path / name
@@ -49,6 +52,79 @@ def test_non_adoptable_output_is_exit_2(tmp_path, capsys, isolated_state):
     rc = cli.main(["-o", str(output_dir), str(doc)])
     assert rc == 2
     assert "refusing to adopt" in capsys.readouterr().err
+
+
+def _snapshot(directory: Path) -> dict[str, tuple[bytes, int]]:
+    """Every file's bytes and mtime under `directory`, keyed by relative path."""
+    return {
+        str(path.relative_to(directory)): (path.read_bytes(), path.stat().st_mtime_ns)
+        for path in sorted(directory.rglob("*"))
+        if path.is_file()
+    }
+
+
+@pytest.mark.parametrize("flags", [[], ["--dry-run"]])
+def test_an_output_of_another_okf_version_is_refused_before_anything_runs(
+    flags, tmp_path, capsys, isolated_state, fake_sbx
+):
+    """md2okf writes the bundled spec's version only, so an older wiki is refused, never touched."""
+    output_dir = tmp_path / "old-wiki"
+    output_dir.mkdir()
+    (output_dir / "index.md").write_text('---\nokf_version: "0.2"\n---\n# Index\n', encoding="utf-8")
+    (output_dir / "page.md").write_text("---\ntype: Chapter\n---\n# Page\n", encoding="utf-8")
+    (output_dir / "log.md").write_text("# Update Log\n\n## 2026-09-01\n* x\n", encoding="utf-8")
+    before = _snapshot(output_dir)
+
+    rc = cli.main([*flags, "-o", str(output_dir), str(_md(tmp_path))])
+
+    assert rc == 2
+    err = capsys.readouterr().err
+    version = resources.spec_version()
+    assert f'-o {output_dir} declares okf_version "0.2"; md2okf writes OKF {version} only; refusing to adopt it' in err
+    assert _snapshot(output_dir) == before
+    assert not [call for call in fake_sbx.calls if call[:2] in (["sbx", "run"], ["sbx", "exec"])]
+    assert not (isolated_state / "xdg-state" / "md2okf").exists()
+
+
+def test_duplicate_okf_version_markers_are_refused_naming_both(tmp_path, capsys, isolated_state, fake_sbx):
+    version = resources.spec_version()
+    output_dir = tmp_path / "wiki"
+    output_dir.mkdir()
+    (output_dir / "index.md").write_text(
+        f'---\nokf_version: "{version}"\nokf_version: "0.2"\n---\n# Index\n', encoding="utf-8"
+    )
+    assert cli.main(["-o", str(output_dir), str(_md(tmp_path))]) == 2
+    assert f'declares okf_version more than once ("{version}", "0.2"); refusing to adopt it' in capsys.readouterr().err
+
+
+@pytest.mark.parametrize(
+    ("frontmatter", "message"),
+    [
+        ('okf_version: "{v}"\nowner: a\nowner: b\n', 'index.md writes the top-level key "owner" more than once'),
+        ("okf_version: {v}\n  beta\n", 'declares okf_version "{v} beta"'),
+        ("okf_version: |\n  {v}\n", "declares an okf_version md2okf cannot read"),
+    ],
+    ids=["duplicate-owner-key", "continued-marker", "block-scalar-marker"],
+)
+def test_an_ambiguous_root_index_is_refused_naming_what_it_saw(
+    frontmatter, message, tmp_path, capsys, isolated_state, fake_sbx
+):
+    version = resources.spec_version()
+    output_dir = tmp_path / "wiki"
+    output_dir.mkdir()
+    (output_dir / "index.md").write_text(f"---\n{frontmatter.format(v=version)}---\n# Index\n", encoding="utf-8")
+    assert cli.main(["--dry-run", "-o", str(output_dir), str(_md(tmp_path))]) == 2
+    assert message.format(v=version) in capsys.readouterr().err
+    assert fake_sbx.calls == []
+
+
+def test_a_spec_without_a_version_line_is_exit_2(tmp_path, capsys, isolated_state, fake_sbx, monkeypatch):
+    spec = tmp_path / "SPEC.md"
+    spec.write_text("# Open Knowledge Format\n", encoding="utf-8")
+    monkeypatch.setattr(resources, "spec_md", lambda: spec)
+    assert cli.main(["-o", str(tmp_path / "out"), str(_md(tmp_path))]) == 2
+    assert "has no '**Version X.Y**' line" in capsys.readouterr().err
+    assert fake_sbx.calls == []
 
 
 def test_overlapping_output_inside_input_is_exit_2(tmp_path, capsys, isolated_state):
@@ -197,14 +273,15 @@ def test_not_logged_in_is_exit_2(tmp_path, capsys, isolated_state, fake_sbx):
 def _write_a_page() -> None:
     """Stand in for what a real Pi run leaves on disk.
 
-    A page, and the bundle-root index.md a compliant OKF wiki carries -- so
-    a second run against the same -o DIR is recognised as adoptable.
+    A page, and the bundle-root index.md a compliant OKF wiki carries,
+    declaring the bundled spec's version -- so a second run against the same
+    -o DIR is recognised as adoptable.
     """
     work_okf = workbench.Workbench.default("pi").work_okf
-    (work_okf / "page.md").write_text("compiled", encoding="utf-8")
+    (work_okf / "page.md").write_text(CONCEPT_PAGE, encoding="utf-8")
     index = work_okf / "index.md"
     if not index.exists():
-        index.write_text('---\nokf_version: "0.2"\n---\n# Index\n', encoding="utf-8")
+        index.write_text(f'---\nokf_version: "{resources.spec_version()}"\n---\n# Index\n', encoding="utf-8")
 
 
 def test_first_run_creates_the_sandbox_and_prints_one_tsv_row(tmp_path, capsys, isolated_state, fake_sbx):
@@ -630,7 +707,7 @@ def test_claude_dry_run_resolves_its_own_sandbox_kit_workbench_and_argv(tmp_path
 
 def _write_a_claude_page() -> None:
     work_okf = workbench.Workbench.default("claude").work_okf
-    (work_okf / "page.md").write_text("compiled", encoding="utf-8")
+    (work_okf / "page.md").write_text(CONCEPT_PAGE, encoding="utf-8")
 
 
 def test_claude_compiles_a_captured_stream_end_to_end(tmp_path, capsys, isolated_state, claude):
@@ -705,7 +782,7 @@ def test_codex_compiles_a_captured_stream_end_to_end(tmp_path, capsys, isolated_
     lines += (CODEX_FIXTURES / "success-write.jsonl").read_text(encoding="utf-8").splitlines()
 
     def write_a_page() -> None:
-        (workbench.Workbench.default("codex").work_okf / "page.md").write_text("compiled", encoding="utf-8")
+        (workbench.Workbench.default("codex").work_okf / "page.md").write_text(CONCEPT_PAGE, encoding="utf-8")
 
     fake_sbx.queue_hash("aaaa0000")
     fake_sbx.queue_turn(lines, side_effect=write_a_page)

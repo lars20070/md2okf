@@ -110,10 +110,10 @@ def _resolve_inputs(
         documents = compile_mod.resolve_documents(args.paths)
 
         output_dir = Path(args.output)
-        if not workbench.is_adoptable_output(output_dir):
-            raise compile_mod.UsageError(
-                f"-o {output_dir} is not empty and is not a recognised OKF bundle root; refusing to adopt it"
-            )
+        version = resources.spec_version()
+        adoption = workbench.is_adoptable_output(output_dir, version)
+        if not adoption.adoptable:
+            raise compile_mod.UsageError(_adoption_refusal(output_dir, version, adoption))
 
         wb = workbench.Workbench.default(agent.name)
         overlap_paths = [Path(raw) for raw in args.paths if raw != "-"]
@@ -123,6 +123,28 @@ def _resolve_inputs(
         print(f"md2okf: {exc}", file=sys.stderr)
         return 2
     return documents, output_dir, wb
+
+
+def _adoption_refusal(output_dir: Path, version: str, adoption: workbench.Adoption) -> str:
+    """Why -o DIR was refused, naming what its root index.md declares."""
+    declared = adoption.declared
+    if len(declared) > 1:
+        values = ", ".join("an unreadable value" if value is None else f'"{value}"' for value in declared)
+        return f"-o {output_dir} declares okf_version more than once ({values}); refusing to adopt it"
+    if adoption.duplicates:
+        keys = ", ".join(f'"{key}"' for key in adoption.duplicates)
+        return f"-o {output_dir}'s index.md writes the top-level key {keys} more than once; refusing to adopt it"
+    if declared == (None,):
+        return (
+            f"-o {output_dir} declares an okf_version md2okf cannot read (a nested or block value); "
+            "refusing to adopt it"
+        )
+    if declared:
+        return (
+            f'-o {output_dir} declares okf_version "{declared[0]}"; '
+            f"md2okf writes OKF {version} only; refusing to adopt it"
+        )
+    return f"-o {output_dir} is not empty and is not a recognised OKF bundle root; refusing to adopt it"
 
 
 # @lat: [[cli#Dry run]]

@@ -8,6 +8,7 @@ import stat
 from pathlib import Path
 
 import pytest
+from okf_marker_cases import marker_cases
 
 from md2okf import agents, resources, sandbox, workbench
 
@@ -477,54 +478,140 @@ def test_restage_wraps_a_raw_oserror_as_a_workbencherror(tmp_path, monkeypatch):
         )
 
 
-# --- has_markdown() ----------------------------------------------------------
+# --- has_concept_page() ------------------------------------------------------
 
 
-def test_has_markdown(tmp_path):
-    empty = tmp_path / "empty"
-    empty.mkdir()
-    assert workbench.has_markdown(empty) is False
-    (empty / "sub").mkdir()
-    (empty / "sub" / "x.md").write_text("x", encoding="utf-8")
-    assert workbench.has_markdown(empty) is True
+def _page(path: Path) -> None:
+    path.parent.mkdir(parents=True, exist_ok=True)
+    path.write_text("---\ntype: Chapter\n---\n# Page\n", encoding="utf-8")
+
+
+def test_an_empty_wiki_has_no_concept_page(tmp_path):
+    assert workbench.has_concept_page(tmp_path) is False
+
+
+def test_a_page_at_any_depth_is_a_concept_page(tmp_path):
+    _page(tmp_path / "sub" / "deeper" / "x.md")
+    assert workbench.has_concept_page(tmp_path) is True
+
+
+def test_the_init_scaffold_alone_is_no_concept_page(tmp_path):
+    """What init-okf.sh writes, plus generated subdirectory indexes, is no content."""
+    (tmp_path / "index.md").write_text('---\nokf_version: "0.3"\n---\n# Knowledge Base\n', encoding="utf-8")
+    (tmp_path / "log.md").write_text("# Change Log\n", encoding="utf-8")
+    (tmp_path / "topic").mkdir()
+    (tmp_path / "topic" / "index.md").write_text("# Topic\n", encoding="utf-8")
+    (tmp_path / "topic" / "log.md").write_text("# Topic log\n", encoding="utf-8")
+    assert workbench.has_concept_page(tmp_path) is False
+
+
+def test_a_page_under_a_dot_path_is_not_part_of_the_wiki(tmp_path):
+    _page(tmp_path / ".drafts" / "x.md")
+    _page(tmp_path / "topic" / ".hidden.md")
+    assert workbench.has_concept_page(tmp_path) is False
+
+
+def test_markdown_without_a_type_is_no_concept_page(tmp_path):
+    """OKF §3.2: without frontmatter, or with a type YAML reads as null, a file is not a concept."""
+    (tmp_path / "README.md").write_text("# About this wiki\n", encoding="utf-8")
+    (tmp_path / "untyped.md").write_text('---\ntitle: "Untyped"\n---\n# Untyped\n', encoding="utf-8")
+    (tmp_path / "null.md").write_text("---\ntype: null # to do\n---\n# Null\n", encoding="utf-8")
+    (tmp_path / "tilde.md").write_text("---\ntype: ~\n---\n# Tilde\n", encoding="utf-8")
+    assert workbench.has_concept_page(tmp_path) is False
+    _page(tmp_path / "page.md")
+    assert workbench.has_concept_page(tmp_path) is True
+
+
+def test_dot_paths_are_judged_relative_to_the_wiki_root(tmp_path):
+    """The workbench wiki lives under ~/.local/state, which must not hide it."""
+    wiki = tmp_path / ".local" / "state" / "md2okf" / "pi" / "work" / "okf"
+    _page(wiki / "x.md")
+    assert workbench.has_concept_page(wiki) is True
 
 
 # --- ownership adoption rule for -o DIR -------------------------------------
 
+# The bundled spec's version: the one md2okf writes, and the only one it adopts.
+VERSION = resources.spec_version()
+
+
+def _index(output_dir: Path, text: str) -> Path:
+    output_dir.mkdir(parents=True, exist_ok=True)
+    index = output_dir / "index.md"
+    index.write_text(text, encoding="utf-8")
+    return index
+
 
 def test_missing_output_is_adoptable(tmp_path):
-    assert workbench.is_adoptable_output(tmp_path / "does-not-exist") is True
+    assert workbench.is_adoptable_output(tmp_path / "does-not-exist", VERSION).adoptable is True
 
 
 def test_empty_output_is_adoptable(tmp_path):
     empty = tmp_path / "empty"
     empty.mkdir()
-    assert workbench.is_adoptable_output(empty) is True
+    assert workbench.is_adoptable_output(empty, VERSION).adoptable is True
 
 
 def test_output_with_bare_index_md_is_not_adoptable(tmp_path):
-    output_dir = tmp_path / "notes"
-    output_dir.mkdir()
-    (output_dir / "index.md").write_text("# just a heading\n", encoding="utf-8")
-    assert workbench.is_adoptable_output(output_dir) is False
+    index = _index(tmp_path / "notes", "# just a heading\n")
+    assert workbench.is_adoptable_output(tmp_path / "notes", VERSION) == workbench.Adoption(adoptable=False)
     # And it must not have been modified by the check.
-    assert (output_dir / "index.md").read_text(encoding="utf-8") == "# just a heading\n"
+    assert index.read_text(encoding="utf-8") == "# just a heading\n"
 
 
-def test_output_with_okf_version_only_frontmatter_is_adoptable(tmp_path):
-    output_dir = tmp_path / "wiki"
-    output_dir.mkdir()
-    (output_dir / "index.md").write_text('---\nokf_version: "0.2"\n---\n# Index\n', encoding="utf-8")
-    assert workbench.is_adoptable_output(output_dir) is True
+def test_output_declaring_the_spec_version_is_adoptable(tmp_path):
+    _index(tmp_path / "wiki", f'---\nokf_version: "{VERSION}"\n---\n# Index\n')
+    adoption = workbench.is_adoptable_output(tmp_path / "wiki", VERSION)
+    assert adoption == workbench.Adoption(adoptable=True, declared=(VERSION,))
 
 
-def test_output_with_extra_frontmatter_keys_is_not_adoptable(tmp_path):
-    output_dir = tmp_path / "wiki"
-    output_dir.mkdir()
-    (output_dir / "index.md").write_text(
-        '---\nokf_version: "0.2"\ntitle: mine\n---\n# Index\n', encoding="utf-8"
+def test_output_with_curated_root_metadata_is_adoptable(tmp_path):
+    """§8.1 root metadata is the owner's, and sits beside the marker."""
+    _index(
+        tmp_path / "wiki",
+        f'---\nokf_version: "{VERSION}"\ntitle: Acme\ndescription: >\n  Folded\n  text.\n'
+        "license: CC-BY-4.0\nowner: docs-team\n---\n# Index\n",
     )
-    assert workbench.is_adoptable_output(output_dir) is False
+    assert workbench.is_adoptable_output(tmp_path / "wiki", VERSION).adoptable is True
+
+
+def test_output_of_another_okf_version_is_refused_with_the_value_it_declares(tmp_path):
+    _index(tmp_path / "wiki", '---\nokf_version: "0.2"\n---\n# Index\n')
+    adoption = workbench.is_adoptable_output(tmp_path / "wiki", VERSION)
+    assert adoption == workbench.Adoption(adoptable=False, declared=("0.2",))
+
+
+def test_duplicate_markers_are_refused_with_every_value(tmp_path):
+    _index(tmp_path / "wiki", f'---\nokf_version: "{VERSION}"\nokf_version: "0.2"\n---\n# Index\n')
+    adoption = workbench.is_adoptable_output(tmp_path / "wiki", VERSION)
+    assert adoption == workbench.Adoption(adoptable=False, declared=(VERSION, "0.2"), duplicates=("okf_version",))
+
+
+def test_any_duplicate_top_level_key_is_refused(tmp_path):
+    """§4 forbids duplicate keys at all, and okfctl cannot parse such a block: refuse before a paid run."""
+    _index(tmp_path / "wiki", f'---\nokf_version: "{VERSION}"\nowner: a\nowner: b\n---\n# Index\n')
+    adoption = workbench.is_adoptable_output(tmp_path / "wiki", VERSION)
+    assert adoption == workbench.Adoption(adoptable=False, declared=(VERSION,), duplicates=("owner",))
+
+
+def test_a_continued_marker_is_refused_with_its_whole_value(tmp_path):
+    """YAML folds `0.3` and an indented `beta` into one scalar; okfctl reads "0.3 beta" too."""
+    _index(tmp_path / "wiki", f"---\nokf_version: {VERSION}\n  beta\n---\n# Index\n")
+    adoption = workbench.is_adoptable_output(tmp_path / "wiki", VERSION)
+    assert adoption == workbench.Adoption(adoptable=False, declared=(f"{VERSION} beta",))
+
+
+def test_the_version_compared_is_the_one_passed_in(tmp_path):
+    _index(tmp_path / "wiki", '---\nokf_version: "9.9"\n---\n# Index\n')
+    assert workbench.is_adoptable_output(tmp_path / "wiki", "9.9").adoptable is True
+    assert workbench.is_adoptable_output(tmp_path / "wiki", VERSION).adoptable is False
+
+
+@pytest.mark.parametrize("case", marker_cases(VERSION), ids=lambda case: case.id)
+def test_the_shared_marker_rule(tmp_path, case):
+    """The same table the frontmatter guard is held to (tests/okf_marker_cases.py)."""
+    _index(tmp_path / "wiki", case.frontmatter + "# Index\n\n* [Beans](beans.md)\n")
+    assert workbench.is_adoptable_output(tmp_path / "wiki", VERSION).adoptable is case.accepted
 
 
 def test_output_that_is_a_symlink_is_not_adoptable(tmp_path):
@@ -532,7 +619,7 @@ def test_output_that_is_a_symlink_is_not_adoptable(tmp_path):
     real.mkdir()
     link = tmp_path / "link"
     link.symlink_to(real)
-    assert workbench.is_adoptable_output(link) is False
+    assert workbench.is_adoptable_output(link, VERSION).adoptable is False
 
 
 def test_output_that_is_a_dangling_symlink_is_not_adoptable(tmp_path):
@@ -544,7 +631,7 @@ def test_output_that_is_a_dangling_symlink_is_not_adoptable(tmp_path):
     link = tmp_path / "dangling"
     link.symlink_to(tmp_path / "nowhere")
     assert not link.exists()  # confirms the target really is missing
-    assert workbench.is_adoptable_output(link) is False
+    assert workbench.is_adoptable_output(link, VERSION).adoptable is False
 
 
 # --- fingerprint + ownership marker -----------------------------------------

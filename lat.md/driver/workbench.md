@@ -50,12 +50,27 @@ Staging happens in two steps: the tooling and spec on every sandbox ensure, then
 Mirroring out propagates deletions, so a wrong `-o` would delete the user's files. Adoption is therefore proved, never guessed:
 
 - A missing or empty directory is adoptable. Tests: [[tests/test_workbench.py#test_missing_output_is_adoptable]] and [[tests/test_workbench.py#test_empty_output_is_adoptable]].
-- A non-empty directory is adoptable only as an OKF bundle root: its `index.md` frontmatter must hold exactly one key, `okf_version`. Tests: [[tests/test_workbench.py#test_output_with_okf_version_only_frontmatter_is_adoptable]], [[tests/test_workbench.py#test_output_with_extra_frontmatter_keys_is_not_adoptable]] and [[tests/test_workbench.py#test_output_with_bare_index_md_is_not_adoptable]].
+- A non-empty directory is adoptable only as a bundle root of the bundled spec's OKF version: its root `index.md` declares `okf_version` exactly once, as a top-level key, with exactly the version [[src/md2okf/resources.py#spec_version]] reads from `SPEC.md`. Tests: [[tests/test_workbench.py#test_output_declaring_the_spec_version_is_adoptable]], [[tests/test_workbench.py#test_output_of_another_okf_version_is_refused_with_the_value_it_declares]] and [[tests/test_workbench.py#test_output_with_bare_index_md_is_not_adoptable]].
+- Other root keys may sit beside the marker. §8.1 lets the owner add a title, description, licence and extension keys, and requires a producer that regenerates `index.md` to keep them. No top-level key may be written twice, since §4 forbids it and okfctl cannot parse such a block. Tests: [[tests/test_workbench.py#test_output_with_curated_root_metadata_is_adoptable]] and [[tests/test_workbench.py#test_any_duplicate_top_level_key_is_refused]].
 - A symlink is never adoptable, including a dangling one that would otherwise read as missing. Tests: [[tests/test_workbench.py#test_output_that_is_a_symlink_is_not_adoptable]] and [[tests/test_workbench.py#test_output_that_is_a_dangling_symlink_is_not_adoptable]].
 
-The marker check is deliberately about the key set only. `_parse_simple_frontmatter` reads flat `key: value` lines without a YAML dependency, and the value of `okf_version` is not compared with the spec. That stricter check, that the root index declares exactly the bundled spec's version, belongs to the kit's frontmatter guard (see [[lat.md/kits#Skills]]). As a result, a wiki that declares an older version is still adoptable, and the guard reports the mismatch the next time the agent runs its gate. Change either check with the other in view.
+md2okf writes one OKF version, so a wiki of any other, such as a `"0.2"` bundle from an earlier release, is refused rather than migrated. The check runs in [[src/md2okf/cli.py#_resolve_inputs]], before the workbench, the sandbox or any staging, so a refusal changes nothing, and `--dry-run` refuses the same way. [[src/md2okf/workbench.py#Adoption]] carries every marker value the index declares and every repeated key, so the message names what it saw, e.g. `declares okf_version "0.2"; md2okf writes OKF 0.3 only`. Tests: [[tests/test_cli.py#test_an_output_of_another_okf_version_is_refused_before_anything_runs]] and [[tests/test_cli.py#test_an_ambiguous_root_index_is_refused_naming_what_it_saw]].
 
 This is a different question from whether a sandbox may be replaced (see [[sandbox#Create or reuse]]).
+
+### Marker rule
+
+[[src/md2okf/workbench.py#_parse_simple_frontmatter]] reads the marker without a YAML dependency, by the same rule as the kit's frontmatter guard, which runs in the sandbox and cannot import md2okf.
+
+- The block ends at a line that is exactly `---`, so an indented `---` inside a block scalar does not end it.
+- Only unindented keys count: a marker present only as a nested key is no marker. The lines below a key belong to it, and a scalar continued on them is folded into one value, as YAML folds it: `0.3` continued by an indented `beta` declares `"0.3 beta"`, as okfctl reads it too. Test: [[tests/test_workbench.py#test_a_continued_marker_is_refused_with_its_whole_value]].
+- A sequence may start at its key's own indentation (`x-owners:` then `- docs-team`), as YAML allows; it is not a stray top-level item.
+- An inline comment is not part of the value, and matching quotes are removed.
+- A marker the reader cannot determine is never accepted: a block scalar, a nested value, an anchor or tag before it, or a scalar continued past a comment.
+- A duplicate top-level key, the marker or any other, is ambiguous, since §4 forbids producers to write one. The driver refuses adoption and names the key; the guard reports a finding.
+- An unindented line that is neither a key, a comment nor part of the value above means the block is not a YAML mapping. The driver refuses adoption; the guard reports the line and trusts no value of that block.
+
+One table of cases, [[tests/okf_marker_cases.py#marker_cases]], pins the rule in both suites, through [[tests/test_workbench.py#test_the_shared_marker_rule]] for this reader and [[tests/test_frontmatter_guard.py#test_the_shared_marker_rule]] for the guard (see [[lat.md/kits#Skills#Frontmatter guard]]). Change either reader with the other in view.
 
 ## Path safety
 

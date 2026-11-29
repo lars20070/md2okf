@@ -108,9 +108,13 @@ split each document. All file and folder names are kebab-case.
   when.
 - Every folder, including the root, has an `index.md` that lists the pages
   and folders directly inside it. The agent generates these files with
-  `okfctl index build` rather than writing them by hand. Only the root
-  `index.md` has frontmatter, with a single key, `okf_version`: the version
-  of the OKF specification the wiki follows.
+  `okfctl index build --no-ignore` rather than writing them by hand. Each folder link
+  ends with a short summary okfctl derives from the pages, such as
+  `(3 concepts · Chapter)`.
+- Only the root `index.md` has frontmatter. It declares `okf_version`, the
+  version of the OKF specification the wiki follows. You may add a `title`,
+  a `description`, a `license` or keys of your own beside it (OKF §8.1):
+  `md2okf` never writes them, and every run keeps them as you wrote them.
 - `log.md` has no frontmatter. It records what each run changed, newest
   entry first.
 - Links in page text are *bundle-absolute*: they start at the wiki's root, as
@@ -167,7 +171,12 @@ with its own model calls, so one document can cost several paid turns.
   instructions;
 - copying the wiki to the output directory fails (the message says where the
   completed work is);
-- the wiki is still empty after compiling.
+- the wiki is still empty after compiling: it holds no concept, a page
+  whose frontmatter sets a `type` (the reserved `index.md` and `log.md`, or a
+  `README.md`, do not count);
+- an iteration leaves the wiki without a concept although the output
+  directory holds one; that iteration is not copied out, so the output
+  directory keeps its last good state.
 
 An error stops the whole run: documents after the failed one are not
 compiled.
@@ -184,17 +193,44 @@ The output directory, set with `-o` (default `./okf`), must be one of these:
 
 - a path that does not exist yet, which `md2okf` creates;
 - an empty folder;
-- a wiki from an earlier run: a folder whose `index.md` frontmatter holds only
-  `okf_version`.
+- a wiki from an earlier run: a folder whose root `index.md` declares
+  `okf_version: "0.3"`, the version of the bundled spec, once and as a
+  top-level key. Other keys may sit beside it, but no top-level key may
+  appear twice.
 
 Anything else — a file, a symbolic link, or a folder with other content — is
-refused.
+refused, and so is a wiki of another OKF version, such as one an earlier
+`md2okf` wrote as `"0.2"`. The refusal comes before anything is copied or
+started, so the folder is left exactly as it was. `md2okf` does not convert
+an older wiki; if you still have its Markdown sources, compile them into a
+new folder and keep the old wiki as it is.
 
 The check for an earlier wiki looks only at the root `index.md`. Once a folder
 passes it, `md2okf` manages the whole folder: it copies everything in it,
 hidden files included, into the sandbox, where the agent can read, change or
 delete any of it, and copies the result back. Use a folder that holds only the
 wiki.
+
+Keep Markdown that is not a wiki page, such as a `README.md` or your own
+notes, outside the output folder. The agent's check reports every Markdown
+file without page frontmatter, because it may be a page that lost its
+frontmatter, and the agent leaves such a file alone and names it, so the check
+cannot pass while the file is there.
+
+Every `index.md` is generated. If you add prose of your own to one in a
+subfolder, okfctl keeps that file instead of rewriting it; the agent leaves it
+untouched and names it in its final message, and its check keeps failing until
+you decide where the prose belongs. To keep it, move it into a page of its own,
+then regenerate the indexes:
+
+```bash
+okfctl index build --no-ignore --overwrite-hand-written okf/
+```
+
+`--overwrite-hand-written` replaces every hand-written `index.md` in the wiki
+and keeps only the root index's frontmatter and heading, so move all such
+prose first. `--no-ignore` makes okfctl include folders such as `build/` or
+`dist/`, which it otherwise skips.
 
 After every completed iteration, `md2okf` copies the wiki to the output
 directory, which then matches the sandbox's copy exactly: a page the agent

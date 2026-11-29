@@ -28,15 +28,15 @@ The run lock is taken with `survive_exec`, so the replacement process inherits t
 
 ## Dry run
 
-`--dry-run` resolves and validates the inputs, then prints the agent, spec, output, documents, mounts and the `sbx` command lines that would run.
+`--dry-run` resolves and validates the inputs exactly as a compile does, then prints the agent, spec, output, documents, mounts and the `sbx` command lines that would run.
 
-[[src/md2okf/cli.py#_print_dry_run]] needs no `sbx`, takes no lock and starts nothing paid. It shows the `sbx run` line unconditionally, because whether the sandbox would be reused is a live decision that would mean querying `sbx`. That line comes from the same builder `create` runs (see [[sandbox#Launch]]). It shows only the first iteration's agent command, since how many iterations run is what compiling decides.
+So an `-o` a compile would refuse, such as a wiki of another OKF version, is refused here too (see [[workbench#Output adoption]]). [[src/md2okf/cli.py#_print_dry_run]] needs no `sbx`, takes no lock and starts nothing paid. It shows the `sbx run` line unconditionally, because whether the sandbox would be reused is a live decision that would mean querying `sbx`. That line comes from the same builder `create` runs (see [[sandbox#Launch]]). It shows only the first iteration's agent command, since how many iterations run is what compiling decides.
 
 ## Exit codes
 
 Exit 0 means every document compiled, 1 means a failure after work started, and 2 means a refusal before any work started.
 
-Exit 2 covers usage errors, unsafe paths, an output that cannot be adopted, a failed preflight, a held or unsafe lock, an unowned sandbox and a credential that is not ready. Exit 1 covers staging failures, a failed agent turn, the iteration cap and a failed mirror-out.
+Exit 2 covers usage errors, unsafe paths, an output that cannot be adopted (a wiki of another OKF version included), a bundled spec without a version line, a failed preflight, a held or unsafe lock, an unowned sandbox and a credential that is not ready. Exit 1 covers staging failures, a failed agent turn, the iteration cap and a failed mirror-out.
 
 The `UnsafeLockFile` catch in `main` is deliberately narrow: a broad `WorkbenchError` clause there would also swallow run-phase failures that owe exit 1. Ctrl-C exits 1 with a message rather than a traceback, and the lock is released. Which copy of the wiki is complete after a Ctrl-C depends on when it arrived, and the message is right only for a Ctrl-C during an agent turn (see [[workbench#Mirror failure recovery]]). Tests: [[tests/test_cli.py#test_ctrl_c_exits_1_with_a_message_not_a_traceback]] and [[tests/test_cli.py#test_ctrl_c_releases_the_lock]].
 

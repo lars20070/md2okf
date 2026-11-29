@@ -11,6 +11,7 @@ import contextlib
 import fcntl
 import hashlib
 import os
+import re
 import shutil
 import stat
 from collections.abc import Iterable
@@ -283,9 +284,41 @@ def check_no_overlap(paths: Iterable[Path]) -> None:
                 raise WorkbenchError(f"paths overlap: {originals[i]} and {originals[j]}")
 
 
-def has_markdown(directory: Path) -> bool:
-    """Whether `directory` contains at least one *.md file, at any depth."""
-    return next(directory.rglob("*.md"), None) is not None
+# OKF's reserved filenames (§3.1), at every level of the bundle: never concepts.
+RESERVED_NAMES = frozenset({"index.md", "log.md"})
+
+
+# The plain scalars YAML 1.2's core schema reads as null.
+_YAML_NULLS = frozenset({"", "null", "Null", "NULL", "~"})
+
+
+# @lat: [[compile-loop#Ralph loop]]
+def has_concept_page(directory: Path) -> bool:
+    """Whether the wiki at `directory` holds at least one concept, at any depth.
+
+    A concept is what OKF §3.2 says it is: a `*.md` file other than the
+    reserved `index.md` and `log.md` whose frontmatter sets a `type`. So the
+    scaffold `init-okf.sh` writes is no content, and neither is a `README.md`
+    the agent was told to leave alone. A `type` that YAML reads as null does
+    not count; the gate judges every other value. Dot-paths are not part of
+    the bundle, judged relative to `directory`, which itself sits under
+    ~/.local/state in the workbench. Symlinks are not followed.
+    """
+    for current, dirs, files in os.walk(directory):
+        dirs[:] = [name for name in dirs if not name.startswith(".")]
+        for name in files:
+            path = Path(current) / name
+            if name.startswith(".") or not name.endswith(".md") or name in RESERVED_NAMES or path.is_symlink():
+                continue
+            try:
+                frontmatter = _parse_simple_frontmatter(path.read_text(encoding="utf-8"))
+            except (OSError, UnicodeDecodeError):
+                continue
+            if frontmatter is not None and any(
+                value is not None and value not in _YAML_NULLS for value in frontmatter.get("type", ())
+            ):
+                return True
+    return False
 
 
 def _clear_children(root: Path) -> None:
@@ -415,56 +448,225 @@ def restage(
         raise WorkbenchError(f"staging the workbench failed: {exc}") from exc
 
 
+@dataclass(frozen=True)
+class Adoption:
+    """Whether -o DIR may be adopted, and what its root index.md declares, for the diagnostic.
+
+    `declared` lists every top-level `okf_version` value in the order written:
+    empty when there is no root `index.md`, no frontmatter or no marker, and
+    `None` for a value the reader cannot determine (a nested or block value, or
+    one continued past a comment). `duplicates` names every top-level key
+    written more than once, the marker included.
+    """
+
+    adoptable: bool
+    declared: tuple[str | None, ...] = ()
+    duplicates: tuple[str, ...] = ()
+
+
 # @lat: [[workbench#Output adoption]]
-def is_adoptable_output(output_dir: Path) -> bool:
-    """Whether -o DIR may be adopted: missing, empty, or a recognised OKF bundle root.
+def is_adoptable_output(output_dir: Path, version: str) -> Adoption:
+    """Whether -o DIR may be adopted: missing, empty, or a bundle root of OKF `version`.
 
     Mirroring out propagates deletions, so anything else is refused outright
-    -- adoption is proved, never guessed. The symlink check must come before
-    exists()/is_dir(), which follow a symlink rather than report it: a
-    *dangling* symlink named as -o would otherwise read as "missing" and
-    slip through as adoptable.
+    -- adoption is proved, never guessed. A non-empty directory must declare
+    `okf_version` exactly once, as a top-level key of its root `index.md`,
+    and with exactly `version`, the bundled spec's: md2okf writes that version
+    only, so a wiki of any other is refused before anything touches it. Other
+    root keys (a title, a licence, an owner's extension keys) are the bundle
+    owner's and may sit beside it, but no top-level key may be written twice:
+    which value counts would be ambiguous (§4).
+
+    The symlink check must come before exists()/is_dir(), which follow a
+    symlink rather than report it: a *dangling* symlink named as -o would
+    otherwise read as "missing" and slip through as adoptable.
     """
     if output_dir.is_symlink():
-        return False
+        return Adoption(adoptable=False)
     if not output_dir.exists():
-        return True
+        return Adoption(adoptable=True)
     if not output_dir.is_dir():
-        return False
+        return Adoption(adoptable=False)
     if not any(output_dir.iterdir()):
-        return True
-    return _is_okf_bundle_root(output_dir)
+        return Adoption(adoptable=True)
+    frontmatter = _root_frontmatter(output_dir)
+    if frontmatter is None:
+        return Adoption(adoptable=False)
+    declared = tuple(frontmatter.get("okf_version", ()))
+    duplicates = tuple(key for key, values in frontmatter.items() if len(values) > 1)
+    return Adoption(adoptable=declared == (version,) and not duplicates, declared=declared, duplicates=duplicates)
 
 
-def _is_okf_bundle_root(output_dir: Path) -> bool:
+def _root_frontmatter(output_dir: Path) -> dict[str, list[str | None]] | None:
     index = output_dir / "index.md"
     if not index.is_file() or index.is_symlink():
-        return False
-    frontmatter = _parse_simple_frontmatter(index.read_text(encoding="utf-8"))
-    return frontmatter is not None and list(frontmatter) == ["okf_version"]
-
-
-def _parse_simple_frontmatter(text: str) -> dict[str, str] | None:
-    """A minimal, flat `key: value` frontmatter reader.
-
-    Just enough to check the bundle-root marker (OKF spec §12) without a
-    YAML dependency -- md2okf is stdlib-only at runtime.
-    """
-    lines = text.splitlines()
-    if not lines or lines[0].strip() != "---":
         return None
-    result: dict[str, str] = {}
+    try:
+        return _parse_simple_frontmatter(index.read_text(encoding="utf-8"))
+    except (OSError, UnicodeDecodeError):
+        return None
+
+
+# A block scalar indicator (`|`, `>`, with optional chomping and indentation).
+_BLOCK_SCALAR = re.compile(r"^[|>][-+0-9]*$")
+
+
+def _is_item(line: str) -> bool:
+    """Whether a stripped line is a block sequence item (`- x`, or a bare `-`)."""
+    return line.startswith("- ") or line == "-"
+
+
+# @lat: [[workbench#Output adoption#Marker rule]]
+def _parse_simple_frontmatter(text: str) -> dict[str, list[str | None]] | None:
+    """Every top-level key of a frontmatter block, with each value written for it.
+
+    Just enough to read the bundle-root marker (OKF spec §8.1) without a YAML
+    dependency -- md2okf is stdlib-only at runtime -- and by the same rule as
+    the kit's frontmatter guard, which a shared table of cases pins in both
+    test suites:
+
+    - the block opens and ends with a line that is exactly `---`;
+    - only unindented keys count. An indented line belongs to the key above:
+      a nested value, a block scalar's text (an indented `---` included), or
+      the continuation of a scalar, which is folded into it as YAML folds it;
+    - an unindented sequence item belongs to the key above when that key's
+      own line holds no value, as YAML allows;
+    - an inline comment is not part of a value, and matching quotes are
+      removed;
+    - a key written twice keeps both values, so the caller sees the ambiguity
+      (§4: producers MUST NOT write duplicate keys).
+
+    A value is a string, or None when this reader cannot determine it: a
+    nested collection, a block scalar, or a scalar continued past a comment.
+    The whole result is None when there is no block, or a line in it can be
+    no part of a mapping.
+    """
+    lines = [line.removesuffix("\r") for line in text.split("\n")]
+    if lines[0] != "---":
+        return None
+    entries: list[tuple[str, str, list[str]]] = []
     for line in lines[1:]:
-        stripped = line.strip()
-        if stripped == "---":
-            return result
-        if not stripped or stripped.startswith("#"):
+        if line == "---":
+            break
+        if not line.strip() or line[0] in " \t":
+            if entries:
+                entries[-1][2].append(line)
+            elif line.strip():
+                return None
             continue
-        if ":" not in stripped:
+        if line.startswith("#"):
+            continue
+        if _is_item(line):
+            if entries and not _strip_comment(entries[-1][1]):
+                entries[-1][2].append(line)
+                continue
             return None
-        key, _, value = stripped.partition(":")
-        result[key.strip()] = value.strip()
+        entry = _split_key(line)
+        if entry is None:
+            return None
+        entries.append((entry[0], entry[1], []))
+    else:
+        return None
+    result: dict[str, list[str | None]] = {}
+    for key, inline, more in entries:
+        result.setdefault(_unquote(key), []).append(_scalar_value(inline, more))
+    return result
+
+
+def _scalar_value(inline: str, more: list[str]) -> str | None:
+    """A top-level key's scalar value, from its own line and the lines below it; None when undeterminable."""
+    head = _strip_comment(inline)
+    if _BLOCK_SCALAR.match(head):
+        return None
+    if head:
+        folded = _fold([inline, *more])
+    else:
+        content = [line.strip() for line in more if line.strip() and not line.strip().startswith("#")]
+        if not content:
+            return ""
+        if _is_item(content[0]) or _split_key(content[0]) is not None:
+            return None
+        folded = _fold(more[[line.strip() for line in more].index(content[0]) :])
+    return None if folded is None else _unquote(folded)
+
+
+def _fold(lines: list[str]) -> str | None:
+    """Fold a scalar written over several lines into one, as YAML does: each line break becomes a space.
+
+    A comment ends a scalar, so anything but further comments after one makes
+    the value undeterminable: None.
+    """
+    joined = "\n".join(line.strip() for line in lines if line.strip())
+    cut = _comment_start(joined)
+    if any(line and not line.startswith("#") for line in joined[cut:].split("\n")[1:]):
+        return None
+    return joined[:cut].strip().replace("\n", " ")
+
+
+def _split_key(line: str) -> tuple[str, str] | None:
+    """Split a `key: value` line at the colon that ends the key; None when it is not one.
+
+    A plain key ends at the first colon followed by a space, a tab or the end
+    of the line, so a URL in the value keeps its colons. A quoted key ends at
+    its closing quote.
+    """
+    if line[:1] in ("'", '"'):
+        close = line.find(line[0], 1)
+        rest = line[close + 1 :] if close != -1 else ""
+        if close == -1 or not rest.startswith(":") or rest[1:2] not in ("", " ", "\t"):
+            return None
+        return line[: close + 1], rest[1:]
+    for index, char in enumerate(line):
+        if char == ":" and line[index + 1 : index + 2] in ("", " ", "\t"):
+            return line[:index].rstrip(), line[index + 1 :]
     return None
+
+
+def _comment_start(value: str) -> int:
+    """Where a YAML comment starts in `value` -- a `#` after whitespace, outside any quoted scalar -- or its length.
+
+    A quote opens a quoted scalar only where a scalar can start -- at the
+    start of the value, or after a flow indicator or a `:` -- so the
+    apostrophe in `don't` opens nothing. A quoted scalar may span lines.
+    """
+    quote = ""
+    can_open = True
+    index = 0
+    while index < len(value):
+        char = value[index]
+        if quote:
+            if quote == '"' and char == "\\":
+                index += 2
+                continue
+            if char == quote:
+                if quote == "'" and value[index + 1 : index + 2] == "'":
+                    index += 2
+                    continue
+                quote = ""
+            index += 1
+            continue
+        if char in "\"'" and can_open:
+            quote = char
+        elif char == "#" and (index == 0 or value[index - 1] in " \t\n"):
+            return index
+        if char not in " \t\n":
+            can_open = char in "[{,:"
+        index += 1
+    return len(value)
+
+
+def _strip_comment(value: str) -> str:
+    """`value` without its trailing YAML comment, and stripped."""
+    return value[: _comment_start(value)].strip()
+
+
+def _unquote(value: str) -> str:
+    """Remove a scalar's matching quotes, undoing the escape each quoting style uses for its own quote."""
+    value = value.strip()
+    if len(value) >= 2 and value[0] == value[-1] and value[0] in "\"'":
+        inner = value[1:-1]
+        return inner.replace('\\"', '"') if value[0] == '"' else inner.replace("''", "'")
+    return value
 
 
 def _is_hash_noise(relative: Path) -> bool:

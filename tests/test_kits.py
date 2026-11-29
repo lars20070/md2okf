@@ -348,15 +348,110 @@ def test_the_two_mixins_install_and_allow_the_same(kind):
     assert _capability("claude", kind) == _capability("codex", kind)
 
 
+def _recipe(agent: str) -> str:
+    return (_kit(agent) / f"md2okf-{agent}.dockerfile").read_text(encoding="utf-8")
+
+
+# The okfctl release each recipe downloads, e.g. ".../download/v0.12.1/okfctl_0.12.1_linux_${TARGETARCH}.tar.gz".
+_OKFCTL_URL = re.compile(
+    r"https://github\.com/cwest/okfctl/releases/download/v(?P<tag>[0-9.]+)/okfctl_(?P<version>[0-9.]+)_linux_\$\{TARGETARCH\}\.tar\.gz"
+)
+
+
+def _okfctl_version(agent: str) -> str:
+    """The okfctl version a kit's recipe pins, read from its one release URL."""
+    urls = list(_OKFCTL_URL.finditer(_recipe(agent)))
+    assert len(urls) == 1, f"kits/md2okf-{agent}'s recipe should fetch okfctl from exactly one release URL"
+    assert urls[0]["tag"] == urls[0]["version"], f"kits/md2okf-{agent}'s okfctl URL mixes two versions"
+    return urls[0]["version"]
+
+
 def test_the_mixin_recipes_fetch_the_same_pinned_binaries():
     """The mq and okfctl digests are pinned in three recipes; one bump must reach all of them."""
 
     def pins(agent: str) -> set[str]:
-        recipe = (_kit(agent) / f"md2okf-{agent}.dockerfile").read_text(encoding="utf-8")
-        return set(re.findall(r"^\s*(?:mq_target|mq_sha256|okfctl_sha256)=\S+$", recipe, re.MULTILINE))
+        found = set(re.findall(r"^\s*(?:mq_target|mq_sha256|okfctl_sha256)=\S+$", _recipe(agent), re.MULTILINE))
+        return found | {f"okfctl {_okfctl_version(agent)}"}
 
     assert pins("claude") == pins("codex") == pins("pi")
-    assert len(pins("pi")) == 6
+    assert len(pins("pi")) == 7
+
+
+def test_the_sandbox_suite_expects_the_pinned_okfctl():
+    """tests/test-sandbox-guest-common.sh checks the binary in every kit; its expectation moves with the pin."""
+    guest = (_KITS_ROOT.parent / "tests" / "test-sandbox-guest-common.sh").read_text(encoding="utf-8")
+    expected = re.findall(r"^EXPECTED_OKFCTL_VERSION=(\S+)$", guest, re.MULTILINE)
+    assert expected == [_okfctl_version("pi")]
+
+
+@pytest.mark.parametrize("agent", _KITS)
+def test_every_gate_script_is_made_executable(agent):
+    """COPY does not reliably carry the git exec bit, so each recipe sets every gate script's mode."""
+    scripts = sorted(path.name for path in (_kit(agent) / _GATE_DIRS[agent]).glob("*.sh"))
+    assert scripts == ["check-okf.sh", "init-okf.sh"]
+    for script in scripts:
+        assert re.search(rf"^chmod 0755 \S+/compile-okf/scripts/{re.escape(script)}$", _recipe(agent), re.MULTILINE), (
+            f"kits/md2okf-{agent}'s recipe does not make {script} executable"
+        )
+
+
+# The okfctl commands that walk the bundle. okfctl's default walk skips build/,
+# dist/, vendor/ and other "derived" directory names at any depth; the spec
+# excludes only dot-paths, so every walk must pass --no-ignore.
+_OKFCTL_WALK = re.compile(r"okfctl\s+(?:index\s+build|index\s+check|validate|lint|analyze)\b")
+
+
+def _okfctl_walks_in_markdown(text: str) -> list[str]:
+    """Every okfctl walk written as code -- an inline span or a fenced-block line -- with the rest of its command.
+
+    Code is what an agent runs, so that is where the flag must be. A walk named
+    in plain prose is a name, not a command.
+    """
+    fenced = re.findall(r"^\s*```[^\n]*\n(.*?)^\s*```", text, re.MULTILINE | re.DOTALL)
+    unfenced = re.sub(r"^\s*```[^\n]*\n.*?^\s*```", "", text, flags=re.MULTILINE | re.DOTALL)
+    code = [line for block in fenced for line in block.splitlines()]
+    code += re.findall(r"`([^`\n]+)`", unfenced)
+    return [line[match.start() :] for line in code for match in _OKFCTL_WALK.finditer(line)]
+
+
+def _okfctl_walks_in_script(text: str) -> list[str]:
+    """Every okfctl walk a script runs: okfctl in command position, never in a comment or a message."""
+    walks = []
+    for line in text.splitlines():
+        if line.lstrip().startswith("#"):
+            continue
+        for match in re.finditer(r"(?:^\s*|\$\(|(?:^|\s)!\s+)(?=okfctl\s)", line):
+            walk = _OKFCTL_WALK.match(line, match.end())
+            if walk:
+                walks.append(re.split(r"[;)|]", line[walk.start() :])[0])
+    return walks
+
+
+@pytest.mark.parametrize("agent", _KITS)
+def test_every_okfctl_walk_passes_no_ignore(agent):
+    """A topic directory named build/ or dist/ is part of the wiki, so no walk may skip it."""
+    walks = _okfctl_walks_in_markdown(_instruction_text(agent))
+    for script in sorted((_kit(agent) / _GATE_DIRS[agent]).glob("*.sh")):
+        walks += _okfctl_walks_in_script(script.read_text(encoding="utf-8"))
+    assert walks, f"kits/md2okf-{agent} runs no okfctl walk at all"
+    missing = sorted({walk for walk in walks if "--no-ignore" not in walk})
+    assert not missing, f"kits/md2okf-{agent} runs okfctl walks without --no-ignore: {missing}"
+
+
+def test_the_okfctl_walk_finder_sees_code_and_skips_names():
+    markdown = (
+        "Run `okfctl lint` now.\n\n"
+        '```bash\nokfctl index build "$PWD"\n```\n\n'
+        "okfctl validate is named here.\n"
+    )
+    assert _okfctl_walks_in_markdown(markdown) == ['okfctl index build "$PWD"', "okfctl lint"]
+    script = (
+        "# okfctl lint in a comment\n"
+        'echo "== okfctl validate =="\n'
+        'if ! okfctl validate "$b"; then\n'
+        'x="$(okfctl analyze --json .)"\n'
+    )
+    assert _okfctl_walks_in_script(script) == ['okfctl validate "$b"', "okfctl analyze --json ."]
 
 
 # --- rules for kits with skills ------------------------------------------------
@@ -367,7 +462,7 @@ def _skill_kits() -> list[tuple[str, str]]:
 
 
 @pytest.mark.parametrize("agent", _KITS)
-@pytest.mark.parametrize("script", ["check-okf.sh", "frontmatter-guard.py"])
+@pytest.mark.parametrize("script", ["check-okf.sh", "frontmatter-guard.py", "init-okf.sh"])
 def test_the_gate_scripts_are_identical_in_every_kit(agent, script):
     """One gate, many copies: `make check-okf` runs Pi's on the host, so no agent's may differ."""
     assert agent in _GATE_DIRS, f"kits/md2okf-{agent} has no known gate location"

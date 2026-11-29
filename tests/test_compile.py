@@ -14,6 +14,10 @@ from md2okf.protocols import Event
 PI = agents.PI
 NAME = workbench.sandbox_name(PI.name)
 
+# A concept page (OKF §3.2: frontmatter with a `type`), so a wiki seeded with it
+# is one the compile loop counts as holding content.
+SEED_PAGE = "---\ntype: Chapter\ntitle: \"Seed\"\n---\n# Seed\n"
+
 
 def _wb(tmp_path: Path) -> workbench.Workbench:
     wb = workbench.Workbench(root=tmp_path / "state" / "md2okf")
@@ -151,7 +155,7 @@ def _doc(tmp_path: Path, name: str = "a.md") -> compile_mod.Document:
 def test_hash_stable_first_pass_is_convergence_not_failure(fake_sbx, tmp_path):
     fake_sbx.register(NAME)
     wb = _wb(tmp_path)
-    (wb.work_okf / "page.md").write_text("already compiled", encoding="utf-8")
+    (wb.work_okf / "page.md").write_text(SEED_PAGE, encoding="utf-8")
     fake_sbx.queue_hash("aaaa1111")  # before
     fake_sbx.queue_turn(['{"type": "tool_execution_start", "toolName": "Read", "args": {}}'])
     fake_sbx.queue_hash("aaaa1111")  # after iteration 1: unchanged
@@ -165,7 +169,7 @@ def test_hash_stable_first_pass_is_convergence_not_failure(fake_sbx, tmp_path):
 def test_loop_runs_until_hash_stabilises(fake_sbx, tmp_path):
     fake_sbx.register(NAME)
     wb = _wb(tmp_path)
-    (wb.work_okf / "page.md").write_text("seed", encoding="utf-8")
+    (wb.work_okf / "page.md").write_text(SEED_PAGE, encoding="utf-8")
     fake_sbx.queue_hash("aaaa0000")
     fake_sbx.queue_turn(['{"type": "tool_execution_start"}'])
     fake_sbx.queue_hash("bbbb1111")
@@ -181,7 +185,7 @@ def test_loop_runs_until_hash_stabilises(fake_sbx, tmp_path):
 def test_nonzero_pi_exit_is_a_failure_not_convergence(fake_sbx, tmp_path):
     fake_sbx.register(NAME)
     wb = _wb(tmp_path)
-    (wb.work_okf / "page.md").write_text("seed", encoding="utf-8")
+    (wb.work_okf / "page.md").write_text(SEED_PAGE, encoding="utf-8")
     fake_sbx.queue_hash("aaaa0000")
     fake_sbx.queue_turn(['{"type": "tool_execution_start"}'], returncode=1)
 
@@ -192,7 +196,7 @@ def test_nonzero_pi_exit_is_a_failure_not_convergence(fake_sbx, tmp_path):
 def test_zero_tool_calls_is_a_failure(fake_sbx, tmp_path):
     fake_sbx.register(NAME)
     wb = _wb(tmp_path)
-    (wb.work_okf / "page.md").write_text("seed", encoding="utf-8")
+    (wb.work_okf / "page.md").write_text(SEED_PAGE, encoding="utf-8")
     fake_sbx.queue_hash("aaaa0000")
     fake_sbx.queue_turn(['{"type": "message_end", "message": {"role": "assistant", "content": []}}'])
 
@@ -211,10 +215,85 @@ def test_wiki_empty_before_and_after_is_a_failure(fake_sbx, tmp_path):
         compile_mod.compile_document(PI, NAME, _doc(tmp_path), wb, tmp_path / "out")
 
 
+def test_a_turn_that_leaves_only_the_scaffold_is_still_empty(fake_sbx, tmp_path):
+    """init-okf.sh's index.md and log.md are no content: a run must produce a concept page."""
+    fake_sbx.register(NAME)
+    wb = _wb(tmp_path)
+
+    def scaffold_only() -> None:
+        (wb.work_okf / "index.md").write_text('---\nokf_version: "0.3"\n---\n# Knowledge Base\n', encoding="utf-8")
+        (wb.work_okf / "log.md").write_text("# Change Log\n\n## 2026-11-29\n* Started.\n", encoding="utf-8")
+
+    fake_sbx.queue_hash("eeee0000")
+    fake_sbx.queue_turn(['{"type": "tool_execution_start"}'], side_effect=scaffold_only)
+    fake_sbx.queue_hash("ffff0000")
+    fake_sbx.queue_turn(['{"type": "tool_execution_start"}'])
+    fake_sbx.queue_hash("ffff0000")
+
+    with pytest.raises(compile_mod.CompileError, match="still empty after compiling: it has no concept page"):
+        compile_mod.compile_document(PI, NAME, _doc(tmp_path), wb, tmp_path / "out")
+
+
+def test_a_readme_alone_is_no_content(fake_sbx, tmp_path):
+    """A Markdown file without frontmatter is not a concept, and the skill tells the agent to leave one alone."""
+    fake_sbx.register(NAME)
+    wb = _wb(tmp_path)
+    (wb.work_okf / "README.md").write_text("# About this wiki\n", encoding="utf-8")
+    fake_sbx.queue_hash("eeee0000")
+    fake_sbx.queue_turn(['{"type": "tool_execution_start"}'])
+    fake_sbx.queue_hash("eeee0000")
+
+    with pytest.raises(compile_mod.CompileError, match="still empty"):
+        compile_mod.compile_document(PI, NAME, _doc(tmp_path), wb, tmp_path / "out")
+
+
+def test_a_turn_that_removes_every_concept_is_never_mirrored(fake_sbx, tmp_path):
+    """Extending a wiki: the last good copy in -o survives a turn that deletes every page."""
+    fake_sbx.register(NAME)
+    wb = _wb(tmp_path)
+    output_dir = tmp_path / "out"
+    output_dir.mkdir()
+    for root in (wb.work_okf, output_dir):
+        (root / "page.md").write_text(SEED_PAGE, encoding="utf-8")
+        (root / "index.md").write_text('---\nokf_version: "0.3"\n---\n# Index\n', encoding="utf-8")
+
+    def remove_the_page() -> None:
+        (wb.work_okf / "page.md").unlink()
+
+    fake_sbx.queue_hash("aaaa0000")
+    fake_sbx.queue_turn(['{"type": "tool_execution_start"}'], side_effect=remove_the_page)
+
+    with pytest.raises(compile_mod.CompileError, match="iteration 1 left the wiki with no concept page"):
+        compile_mod.compile_document(PI, NAME, _doc(tmp_path), wb, output_dir)
+    assert (output_dir / "page.md").read_text(encoding="utf-8") == SEED_PAGE
+
+
+def test_a_later_turn_cannot_undo_the_first_turns_pages(fake_sbx, tmp_path):
+    """A new wiki: once a concept has been mirrored out, a turn that removes it is not mirrored."""
+    fake_sbx.register(NAME)
+    wb = _wb(tmp_path)
+    output_dir = tmp_path / "out"
+
+    def write_a_page() -> None:
+        (wb.work_okf / "page.md").write_text(SEED_PAGE, encoding="utf-8")
+
+    def remove_the_page() -> None:
+        (wb.work_okf / "page.md").unlink()
+
+    fake_sbx.queue_hash("eeee0000")
+    fake_sbx.queue_turn(['{"type": "tool_execution_start"}'], side_effect=write_a_page)
+    fake_sbx.queue_hash("aaaa0000")
+    fake_sbx.queue_turn(['{"type": "tool_execution_start"}'], side_effect=remove_the_page)
+
+    with pytest.raises(compile_mod.CompileError, match="iteration 2 left the wiki with no concept page"):
+        compile_mod.compile_document(PI, NAME, _doc(tmp_path), wb, output_dir)
+    assert (output_dir / "page.md").read_text(encoding="utf-8") == SEED_PAGE
+
+
 def test_iteration_cap_is_a_failure_naming_the_document(fake_sbx, tmp_path):
     fake_sbx.register(NAME)
     wb = _wb(tmp_path)
-    (wb.work_okf / "page.md").write_text("seed", encoding="utf-8")
+    (wb.work_okf / "page.md").write_text(SEED_PAGE, encoding="utf-8")
     fake_sbx.queue_hash("aaaa0000")
     for i in range(3):
         fake_sbx.queue_turn(['{"type": "tool_execution_start"}'])
@@ -232,7 +311,7 @@ def test_iteration_cap_is_a_failure_naming_the_document(fake_sbx, tmp_path):
 def test_malformed_hash_is_never_convergence(fake_sbx, tmp_path):
     fake_sbx.register(NAME)
     wb = _wb(tmp_path)
-    (wb.work_okf / "page.md").write_text("seed", encoding="utf-8")
+    (wb.work_okf / "page.md").write_text(SEED_PAGE, encoding="utf-8")
     fake_sbx.queue_hash("not-hex!!")
 
     with pytest.raises(compile_mod.CompileError, match="malformed hash"):
@@ -242,7 +321,7 @@ def test_malformed_hash_is_never_convergence(fake_sbx, tmp_path):
 def test_continuation_prompt_appended_from_iteration_two(fake_sbx, tmp_path):
     fake_sbx.register(NAME)
     wb = _wb(tmp_path)
-    (wb.work_okf / "page.md").write_text("seed", encoding="utf-8")
+    (wb.work_okf / "page.md").write_text(SEED_PAGE, encoding="utf-8")
     fake_sbx.queue_hash("aaaa0000")
     fake_sbx.queue_turn(['{"type": "tool_execution_start"}'])
     fake_sbx.queue_hash("bbbb1111")
@@ -268,14 +347,14 @@ def test_continuation_prompt_appended_from_iteration_two(fake_sbx, tmp_path):
 def test_mirrors_out_after_every_iteration(fake_sbx, tmp_path):
     fake_sbx.register(NAME)
     wb = _wb(tmp_path)
-    (wb.work_okf / "page.md").write_text("seed", encoding="utf-8")
+    (wb.work_okf / "page.md").write_text(SEED_PAGE, encoding="utf-8")
     output_dir = tmp_path / "out"
     fake_sbx.queue_hash("aaaa0000")
     fake_sbx.queue_turn(['{"type": "tool_execution_start"}'])
     fake_sbx.queue_hash("aaaa0000")
 
     compile_mod.compile_document(PI, NAME, _doc(tmp_path), wb, output_dir)
-    assert (output_dir / "page.md").read_text(encoding="utf-8") == "seed"
+    assert (output_dir / "page.md").read_text(encoding="utf-8") == SEED_PAGE
 
 
 def test_mirror_out_failure_is_a_compileerror_not_a_crash(fake_sbx, tmp_path, monkeypatch):
@@ -287,7 +366,7 @@ def test_mirror_out_failure_is_a_compileerror_not_a_crash(fake_sbx, tmp_path, mo
     """
     fake_sbx.register(NAME)
     wb = _wb(tmp_path)
-    (wb.work_okf / "page.md").write_text("seed", encoding="utf-8")
+    (wb.work_okf / "page.md").write_text(SEED_PAGE, encoding="utf-8")
     fake_sbx.queue_hash("aaaa0000")
     fake_sbx.queue_turn(['{"type": "tool_execution_start"}'])
 
@@ -316,7 +395,7 @@ def test_a_real_mirror_out_failure_names_the_recovery_path_end_to_end(fake_sbx, 
     """
     fake_sbx.register(NAME)
     wb = _wb(tmp_path)
-    (wb.work_okf / "page.md").write_text("seed", encoding="utf-8")
+    (wb.work_okf / "page.md").write_text(SEED_PAGE, encoding="utf-8")
     fake_sbx.queue_hash("aaaa0000")
     fake_sbx.queue_turn(['{"type": "tool_execution_start"}'])
 
@@ -333,7 +412,7 @@ def test_a_real_mirror_out_failure_names_the_recovery_path_end_to_end(fake_sbx, 
 def test_on_progress_and_on_event_callbacks(fake_sbx, tmp_path):
     fake_sbx.register(NAME)
     wb = _wb(tmp_path)
-    (wb.work_okf / "page.md").write_text("seed", encoding="utf-8")
+    (wb.work_okf / "page.md").write_text(SEED_PAGE, encoding="utf-8")
     fake_sbx.queue_hash("aaaa0000")
     fake_sbx.queue_turn(
         [
@@ -362,7 +441,7 @@ def test_on_event_shows_unrecognized_lines_raw_when_verbose(fake_sbx, tmp_path):
     """
     fake_sbx.register(NAME)
     wb = _wb(tmp_path)
-    (wb.work_okf / "page.md").write_text("seed", encoding="utf-8")
+    (wb.work_okf / "page.md").write_text(SEED_PAGE, encoding="utf-8")
     fake_sbx.queue_hash("aaaa0000")
     fake_sbx.queue_turn(
         [
@@ -391,7 +470,7 @@ def test_nonzero_pi_exit_includes_diagnostic_output_in_the_error(fake_sbx, tmp_p
     """
     fake_sbx.register(NAME)
     wb = _wb(tmp_path)
-    (wb.work_okf / "page.md").write_text("seed", encoding="utf-8")
+    (wb.work_okf / "page.md").write_text(SEED_PAGE, encoding="utf-8")
     fake_sbx.queue_hash("aaaa0000")
     fake_sbx.queue_turn(
         [
@@ -416,7 +495,7 @@ def test_ctrl_c_mid_stream_does_not_mirror_a_partial_iteration(fake_sbx, tmp_pat
     """
     fake_sbx.register(NAME)
     wb = _wb(tmp_path)
-    (wb.work_okf / "page.md").write_text("seed", encoding="utf-8")
+    (wb.work_okf / "page.md").write_text(SEED_PAGE, encoding="utf-8")
     output_dir = tmp_path / "out"
     fake_sbx.queue_hash("aaaa0000")
     fake_sbx.queue_turn(['{"type": "tool_execution_start"}', KeyboardInterrupt()])
@@ -433,7 +512,7 @@ def test_stream_is_closed_on_the_normal_path_too(fake_sbx, tmp_path):
     """close() is in a finally, so it must be harmless after a clean run."""
     fake_sbx.register(NAME)
     wb = _wb(tmp_path)
-    (wb.work_okf / "page.md").write_text("seed", encoding="utf-8")
+    (wb.work_okf / "page.md").write_text(SEED_PAGE, encoding="utf-8")
     fake_sbx.queue_hash("aaaa0000")
     fake_sbx.queue_turn(['{"type": "tool_execution_start"}'])
     fake_sbx.queue_hash("aaaa0000")
@@ -454,7 +533,7 @@ def test_verbose_does_not_echo_pi_protocol_events(fake_sbx, tmp_path):
     """
     fake_sbx.register(NAME)
     wb = _wb(tmp_path)
-    (wb.work_okf / "page.md").write_text("seed", encoding="utf-8")
+    (wb.work_okf / "page.md").write_text(SEED_PAGE, encoding="utf-8")
     fake_sbx.queue_hash("aaaa0000")
     fake_sbx.queue_turn(
         [
@@ -490,7 +569,7 @@ def test_failure_tail_excludes_protocol_json(fake_sbx, tmp_path):
     """The cause belongs in the message, not a wall of JSON envelopes."""
     fake_sbx.register(NAME)
     wb = _wb(tmp_path)
-    (wb.work_okf / "page.md").write_text("seed", encoding="utf-8")
+    (wb.work_okf / "page.md").write_text(SEED_PAGE, encoding="utf-8")
     fake_sbx.queue_hash("aaaa0000")
     fake_sbx.queue_turn(
         [
@@ -555,7 +634,7 @@ STUB_NAME = workbench.sandbox_name(STUB.name)
 def _seeded(fake_sbx, tmp_path: Path) -> tuple[workbench.Workbench, Path]:
     fake_sbx.register(STUB_NAME)
     wb = _wb(tmp_path)
-    (wb.work_okf / "page.md").write_text("seed", encoding="utf-8")
+    (wb.work_okf / "page.md").write_text(SEED_PAGE, encoding="utf-8")
     fake_sbx.queue_hash("aaaa0000")
     return wb, tmp_path / "out"
 
@@ -655,7 +734,7 @@ def test_a_line_the_protocol_hides_stays_out_of_the_failure_message(fake_sbx, tm
     name = workbench.sandbox_name(agent.name)
     fake_sbx.register(name)
     wb = _wb(tmp_path)
-    (wb.work_okf / "page.md").write_text("seed", encoding="utf-8")
+    (wb.work_okf / "page.md").write_text(SEED_PAGE, encoding="utf-8")
     fake_sbx.queue_hash("aaaa0000")
     fake_sbx.queue_turn(["the real cause", "harmless notice"], returncode=1)
 

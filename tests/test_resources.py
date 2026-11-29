@@ -1,5 +1,6 @@
 """Tests for md2okf.resources."""
 
+import re
 from pathlib import Path
 
 import pytest
@@ -73,3 +74,18 @@ def test_neither_installed_nor_checkout_raises_a_clear_error(tmp_path: Path, mon
     for lookup in (lambda: resources.kit_dir("pi"), resources.spec_md, resources.clis_dir):
         with pytest.raises(resources.ResourcesError, match="checkout"):
             lookup()
+
+
+def test_spec_version_reads_the_bundled_spec():
+    version = resources.spec_version()
+    assert re.fullmatch(r"\d+\.\d+", version)
+    assert f"\n**Version {version}**\n" in resources.spec_md().read_text(encoding="utf-8")
+
+
+def test_spec_version_without_a_version_line_is_a_resources_error(tmp_path: Path, monkeypatch):
+    """The CLI turns ResourcesError into exit 2, before anything is staged."""
+    spec = tmp_path / "SPEC.md"
+    spec.write_text("# Open Knowledge Format\n\nVersion 0.3, but not on its own bold line.\n", encoding="utf-8")
+    monkeypatch.setattr(resources, "spec_md", lambda: spec)
+    with pytest.raises(resources.ResourcesError, match=r"no '\*\*Version X\.Y\*\*' line"):
+        resources.spec_version()

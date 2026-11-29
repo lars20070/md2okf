@@ -7,6 +7,7 @@ step. The checkout fallback is a second code path and is tested on its own.
 
 from __future__ import annotations
 
+import re
 from importlib.resources import files
 from pathlib import Path
 
@@ -75,6 +76,23 @@ def spec_md() -> Path:
     """The bundled OKF spec: the installed ``md2okf/SPEC.md``, else the checkout's."""
     root = _installed_root()
     return root / "SPEC.md" if root is not None else _checkout_path("SPEC.md", "the OKF spec")
+
+
+# The spec states its own revision as, e.g., "**Version 0.3**". The kit's
+# frontmatter guard reads it with the same pattern (tests/test_resources.py).
+_SPEC_VERSION = re.compile(r"^\*\*Version\s+(\d+\.\d+)\*\*\s*$", re.MULTILINE)
+
+
+def spec_version() -> str:
+    """The OKF version the bundled spec declares, the only one md2okf writes."""
+    spec = spec_md()
+    try:
+        match = _SPEC_VERSION.search(spec.read_text(encoding="utf-8"))
+    except (OSError, UnicodeDecodeError) as exc:
+        raise ResourcesError(f"cannot read the OKF spec ({spec}): {exc}") from exc
+    if not match:
+        raise ResourcesError(f"the OKF spec ({spec}) has no '**Version X.Y**' line")
+    return match.group(1)
 
 
 def clis_dir() -> Path:

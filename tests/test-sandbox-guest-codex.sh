@@ -28,6 +28,7 @@ agent_checks() {
 	# instructions or no skill.
 	check_file "${skills}/compile-okf/SKILL.md"
 	check_exec "${skills}/compile-okf/scripts/check-okf.sh"
+	check_exec "${skills}/compile-okf/scripts/init-okf.sh"
 	check_file "${skills}/compile-okf/scripts/frontmatter-guard.py"
 	check_file "${skills}/inspect-md/SKILL.md"
 	check_file "${skills}/inspect-okf/SKILL.md"

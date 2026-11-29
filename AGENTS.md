@@ -246,8 +246,8 @@ refuse with exit 2 and the agent's remedy when it fails; `--shell` prints the
 remedy as a warning and opens anyway, because a diagnostic shell is most useful
 exactly then.
 
-`make check-okf` is host-only and needs a generated `okf/` plus `okfctl` on
-PATH (`brew install cwest/tap/okfctl`); it sits outside `make lint` and outside
+`make check-okf` is host-only and needs a generated `okf/` plus `okfctl` 0.12.1,
+the kits' pin, on PATH (`brew install cwest/tap/okfctl`); it sits outside `make lint` and outside
 CI because `okf/` is gitignored output, and the driver does not call it.
 `make test-sandbox` is host-only for the other reason — it needs an sbx runtime
 — and asks the driver for a sandbox, reusing the existing one when it is still

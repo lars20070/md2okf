@@ -187,7 +187,7 @@ looking around, not for editing the wiki:
 | `tests/` | the driver's pytest suite and the shell tests for the sandbox |
 | `Makefile` | developer tasks: lint, validate, tests and installs |
 | `docs/` | reference pages: [usage](usage.md), [configuration](configuration.md) and this page |
-| `SPEC.md` | the [OKF specification](https://github.com/GoogleCloudPlatform/open-knowledge-format) the wiki is built against, vendored verbatim under Apache-2.0; see [NOTICE-OKF-SPEC.md](../NOTICE-OKF-SPEC.md) |
+| `SPEC.md` | the [OKF specification](https://github.com/open-knowledge-format/open-knowledge-format) the wiki is built against, vendored verbatim under Apache-2.0; see [NOTICE-OKF-SPEC.md](../NOTICE-OKF-SPEC.md) |
 | `AGENTS.md` | instructions for coding agents working *on this repository*, not for the agents `md2okf` drives |
 | `CONTRIBUTING.md` | how to develop, test and release `md2okf` |
 | `extras/pdf2md/` | optional: converts a PDF into Markdown for `md/` |

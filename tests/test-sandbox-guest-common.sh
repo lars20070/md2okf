@@ -164,16 +164,148 @@ fi
 check mq
 check okfctl
 
+# The okfctl every kit pins. tests/test_kits.py holds this to the recipes'
+# release URL, so a bump that misses one side fails offline first.
+EXPECTED_OKFCTL_VERSION=0.12.1
+if okfctl_version="$(okfctl version 2>&1 </dev/null)" &&
+	printf '%s\n' "${okfctl_version}" | grep -Fqw "${EXPECTED_OKFCTL_VERSION}"; then
+	ok "okfctl is ${EXPECTED_OKFCTL_VERSION}"
+else
+	broken "okfctl is not ${EXPECTED_OKFCTL_VERSION}: ${okfctl_version}"
+fi
+
 # The gate's frontmatter guard must find md2okf's SPEC.md from where the kit
 # installed it. Exit 2 is "could not run"; 0 or 1 (findings, as on an empty
 # wiki) means it found the spec and checked.
-guard="${AGENT_SKILLS_DIR}/compile-okf/scripts/frontmatter-guard.py"
+gate_dir="${AGENT_SKILLS_DIR}/compile-okf/scripts"
+guard="${gate_dir}/frontmatter-guard.py"
 python3 "${guard}" "$(pwd -P)" >/dev/null 2>&1
 if [ "$?" -ne 2 ]; then
 	ok "the frontmatter guard finds md2okf's SPEC.md"
 else
 	broken "the frontmatter guard cannot run: python3 ${guard} $(pwd -P)"
 fi
+
+# --- okfctl against the gate's contract -------------------------------------
+#
+# Scratch bundles under mktemp -d, never the wiki. They run the real pinned
+# okfctl and the kit's own gate scripts, so an okfctl bump that changes what
+# the gate relies on fails here rather than inside a compile.
+
+# fixture_page FILE TITLE [FRONTMATTER] [BODY] [TAGS]: one clean concept page.
+fixture_page() {
+	mkdir -p "$(dirname "$1")"
+	cat >"$1" <<EOF
+---
+type: Chapter
+title: "$2"
+description: "The $2 page."
+tags: [${5:-fixture}]
+generated: { by: ${AGENT_NAME}/fixture, at: "2026-11-29T00:00:00Z" }
+${3:-}
+---
+
+# $2
+${4:-}
+EOF
+}
+
+# Index fixture: nested topics, one of them named build/, which okfctl skips
+# unless told --no-ignore. The build must find every page, write the same
+# bytes twice, and leave index check passing. The summary okfctl appends to a
+# subdirectory link is its own business, so no label text is asserted.
+fixture="$(mktemp -d)"
+"${gate_dir}/init-okf.sh" "${fixture}" >/dev/null 2>&1
+fixture_page "${fixture}/guides/one.md" One
+fixture_page "${fixture}/guides/deep/two.md" Two
+fixture_page "${fixture}/build/three.md" Three
+okfctl index build --no-ignore "${fixture}" >/dev/null 2>&1
+first_build="$(find "${fixture}" -name index.md -exec cksum {} + | sort)"
+okfctl index build --no-ignore "${fixture}" >/dev/null 2>&1
+second_build="$(find "${fixture}" -name index.md -exec cksum {} + | sort)"
+if grep -Fq '](guides/)' "${fixture}/index.md" && grep -Fq '](build/)' "${fixture}/index.md" &&
+	grep -Fq '](one.md)' "${fixture}/guides/index.md" && grep -Fq '](deep/)' "${fixture}/guides/index.md" &&
+	grep -Fq '](two.md)' "${fixture}/guides/deep/index.md" && grep -Fq '](three.md)' "${fixture}/build/index.md"; then
+	ok "okfctl index build --no-ignore lists every nested page, build/ included"
+else
+	broken "okfctl index build --no-ignore missed a page or a directory in ${fixture}"
+fi
+if [ -n "${first_build}" ] && [ "${first_build}" = "${second_build}" ]; then
+	ok "okfctl index build is repeatable"
+else
+	broken "a second okfctl index build changed an index.md"
+fi
+if okfctl index check --no-ignore "${fixture}" >/dev/null 2>&1; then
+	ok "okfctl index check --no-ignore passes on a fresh build"
+else
+	broken "okfctl index check --no-ignore fails on a fresh build"
+fi
+rm -rf "${fixture}"
+
+# Gate contract: one bundle per new lint check, otherwise clean, so the gate's
+# exit status is that check's alone. A blocking check prints "BLOCK <id>:" and
+# fails the gate; an advisory one prints "advise <id>:" and passes it.
+# gate_case ID CLASS EXIT [FRONTMATTER] [BODY] [BETA_TAGS]
+gate_case() {
+	bundle="$(mktemp -d)"
+	"${gate_dir}/init-okf.sh" "${bundle}" >/dev/null 2>&1
+	printf '# Change Log\n\n## 2026-11-29\n* **Creation**: Added [Alpha](/alpha.md) and [Beta](/beta.md).\n' \
+		>"${bundle}/log.md"
+	fixture_page "${bundle}/alpha.md" Alpha "${4:-}" "See [Beta](/beta.md).
+${5:-}"
+	fixture_page "${bundle}/beta.md" Beta "" "See [Alpha](/alpha.md)." "${6:-fixture}"
+	okfctl index build --no-ignore "${bundle}" >/dev/null 2>&1
+	gate_output="$("${gate_dir}/check-okf.sh" "${bundle}" 2>&1)"
+	gate_status=$?
+	if [ "${gate_status}" -eq "$3" ] && printf '%s\n' "${gate_output}" | grep -q "^$2 $1:"; then
+		ok "the gate reports $1 as $2 and exits $3"
+	else
+		broken "the gate does not report $1 as $2 with exit $3 (exit ${gate_status}): ${gate_output}"
+	fi
+	rm -rf "${bundle}"
+}
+gate_case source-missing-resource BLOCK 1 'sources:
+  - id: book
+    title: "A book"'
+gate_case timestamp-form BLOCK 1 'stale_after: "next year"'
+gate_case verified-event BLOCK 1 'verified: { by: "human:someone" }'
+gate_case superseded-by BLOCK 1 'superseded_by: /beta.md'
+gate_case footnote-definition advise 0 '' 'A claim.[^a]
+
+[^a]: One.
+[^a]: Two.'
+gate_case footnote-ref-repeat advise 0 '' 'A claim.[^a][^a]
+
+[^a]: One.'
+gate_case tag-hygiene advise 0 '' '' Fixture
+
+# A page whose type YAML reads as null is no concept: okfctl only warns and
+# leaves it out of the index, so the gate must fail on the guard's finding.
+bundle="$(mktemp -d)"
+"${gate_dir}/init-okf.sh" "${bundle}" >/dev/null 2>&1
+printf '# Change Log\n\n## 2026-11-29\n* **Creation**: Added [Alpha](/alpha.md).\n' >"${bundle}/log.md"
+cat >"${bundle}/alpha.md" <<EOF
+---
+type: &kind null
+title: "Alpha"
+description: "The Alpha page."
+tags: [fixture]
+generated: { by: ${AGENT_NAME}/fixture, at: "2026-11-29T00:00:00Z" }
+---
+
+# Alpha
+EOF
+okfctl index build --no-ignore "${bundle}" >/dev/null 2>&1
+gate_output="$("${gate_dir}/check-okf.sh" "${bundle}" 2>&1)"
+gate_status=$?
+if grep -Fq '](alpha.md)' "${bundle}/index.md"; then
+	broken "okfctl now indexes a page whose type is an anchored null; revisit the guard's type check"
+elif [ "${gate_status}" -eq 1 ] && printf '%s\n' "${gate_output}" | grep -q '^type: alpha.md has'; then
+	ok "the gate fails a page okfctl leaves out of the index for want of a type"
+else
+	broken "the gate does not fail an unindexed page with an anchored null type (exit ${gate_status}): ${gate_output}"
+fi
+rm -rf "${bundle}"
 
 # Provenance: pages must be signed by the agent that wrote them.
 check_file "${AGENT_INSTRUCTIONS}"
