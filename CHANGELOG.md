@@ -6,7 +6,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to
 [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
-## [Unreleased]
+## [0.5.0] - 2026-11-29
 
 ### Changed
 
@@ -48,7 +48,8 @@ and this project adheres to
   any Markdown file, so a run that leaves only `index.md`, `log.md` or a
   `README.md` fails, whether it created the wiki or extended it. Once the
   output directory holds a concept, a turn that leaves none fails before it
-  is copied out, so the output keeps its last good state.
+  is copied out, so the output keeps its last good state. The check looks
+  only at regular files, so a FIFO the agent leaves behind cannot hang it.
 
 ### Fixed
 
@@ -67,18 +68,18 @@ and this project adheres to
   anchor or a tag, such as `&kind null`, is judged by what YAML makes of it,
   and a comment between the entries of a list or mapping written over several
   lines, such as `[one, # note` then `two]`, no longer fails the page.
-- **A FIFO the agent leaves in the wiki can no longer hang md2okf.** The
-  check for a concept page skips anything that is not a regular file, and
-  the copy out then refuses it as before.
 - **The instructions expand OKF as the Open Knowledge Format**, not the Open
   Knowledge Foundation.
 
 ### Upgrading
 
+- **A wiki written by md2okf 0.4.1 or earlier cannot be continued.** Point
+  `-o` at a new directory and compile the Markdown sources again; the old
+  wiki is left untouched.
 - Each agent's owned sandbox rebuilds on its next use, because its kit
   changed. Transcripts and secrets carry over.
 - `make check-okf` on the host needs okfctl 0.12.1; `okfctl version` says
-  which you have.
+  which you have, and `brew upgrade okfctl` updates it.
 
 ## [0.4.1] - 2026-11-26
 
