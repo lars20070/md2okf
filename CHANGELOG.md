@@ -8,6 +8,16 @@ and this project adheres to
 
 ## [0.5.0] - 2026-11-29
 
+### Added
+
+- **For contributors: `lat.md/upstream/` tracks the open upstream issues md2okf
+  works around**, one page each. A page records what the issue breaks here,
+  the workaround in place and the checklist for removing it once a fix ships,
+  and leaves in the change that adopts that fix. The first is
+  [docker/sbx-releases#878](https://github.com/docker/sbx-releases/issues/878).
+  These are the graph's only forward-looking pages. Nothing changes for users
+  of `md2okf`: the wheel does not carry the graph.
+
 ### Changed
 
 - **md2okf now writes OKF v0.3 bundles, and refuses an output directory of any
