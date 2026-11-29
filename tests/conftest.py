@@ -102,6 +102,7 @@ class FakeSbx:
     openrouter_key: str = "proxy-managed"
     claude_logged_in: bool = True
     codex_logged_in: bool = True
+    codex_auth_json: str | None = None  # None: the workload wrote no auth.json
     probe_ok: bool = True
     last_popen: FakePopen | None = None
     turn_argvs: list[list[str]] = field(default_factory=list)
@@ -182,6 +183,8 @@ class FakeSbx:
             return done(0) if self.probe_ok else done(1)
         if tail[:2] == ["sh", "-lc"]:
             return done(0, f"{self.openrouter_key}\n")
+        if tail == ["cat", "/home/agent/.codex/auth.json"]:
+            return done(0, self.codex_auth_json) if self.codex_auth_json is not None else done(1, "", "No such file")
         if tail == ["codex", "login", "status"]:
             # The Codex spike's capture: the verdict goes to stderr, stdout stays empty.
             if self.codex_logged_in:

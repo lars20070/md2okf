@@ -8,9 +8,70 @@ Filed 2026-11-17 against the commit md2okf's floor ships (`4bec4a5c`), moved the
 
 The Claude kit's authoring contract does not reach `CLAUDE.md`, so a compile turn starts without it unless Claude chooses to read it.
 
-sbx writes the body to `/home/agent/.claude/kits-agent-context/md2okf-claude.md`. `CLAUDE.md` gets only a `## Kits` entry that says to read the file "only when a kit becomes relevant". `make test-sandbox AGENT=claude` therefore fails its two instruction checks, in [[tests/test-sandbox-guest-common.sh]] and [[tests/test-sandbox-guest-claude.sh]]. That has been reproduced on the reused sandbox, a fresh pilot and a direct `sbx run`. Codex uses the same body-only `@2` entry and is unverified live. Pi is unaffected, because it ships its instructions as a plain file.
+sbx writes the body to `/home/agent/.claude/kits-agent-context/md2okf-claude.md`. `CLAUDE.md` gets only a `## Kits` entry that says to read the file "only when a kit becomes relevant". `make test-sandbox AGENT=claude` therefore fails its two instruction checks, in [[tests/test-sandbox-guest-common.sh]] and [[tests/test-sandbox-guest-claude.sh]]. That has been reproduced on the reused sandbox, a fresh pilot and a direct `sbx run`. Codex shows the same layout on a fresh pilot: `/home/agent/.codex/AGENTS.md` has only the `## Kits` entry, and the body is in `/home/agent/.codex/kits-agent-context/md2okf-codex.md`, so its two `AGENTS.md` checks in [[tests/test-sandbox-guest-codex.sh]] are expected to fail too. Pi is unaffected, because it ships its instructions as a plain file.
 
-Until the fix, keep the two checks failing rather than loosening them to accept the per-kit file.
+The [[sbx-releases-878#Workaround]] restores the contract for compile turns, but not the profile those checks read, so they are switched off for these two agents (see [[sbx-releases-878#Switched-off profile checks]]). They were not loosened to accept the per-kit file.
+
+## Workaround
+
+Until a fixed sbx ships, the driver passes each mixin agent its kit's own `@2` body on every compile turn, through the agent's own instruction channel.
+
+[[src/md2okf/resources.py#kit_instructions]] reads the body on the host from the bundled descriptor, the same text sbx would have inlined. [[src/md2okf/resources.py#context_body]] extracts it as plain text, without a YAML parser, and the search for `content: |` stays inside the `agent-context@2` entry.
+
+[[src/md2okf/agents.py#_claude_workaround_args]] passes the body to Claude Code as `--append-system-prompt`. [[src/md2okf/agents.py#_codex_workaround_args]] passes it to Codex as `-c developer_instructions=<body>`, encoded by [[src/md2okf/agents.py#_toml_string]] as a TOML basic string. Both are spliced into the agents' compile argv just before the prompt.
+
+[[src/md2okf/cli.py#_resolve_inputs]] builds one argv before any sandbox or workbench work, so a missing or unreadable body exits 2 early, with a dry run too. `--dry-run` prints the injected value through [[src/md2okf/agents.py#abbreviate]] as `<md2okf instructions: N characters>`; every other argument prints in full.
+
+Why this shape:
+
+- **No kit change.** Nothing under `kits/` changed, so adding or removing the workaround never rebuilds a sandbox.
+- **No sbx internals.** It does not depend on sbx's internal `kits-agent-context/<kit>.md` path.
+- **No reliance on the model.** System-prompt and developer-instruction text arrive without the agent deciding to read a file.
+
+**Unchanged:** Pi, which ships its own profile. Interactive `md2okf --agent` sessions, which are for inspection. And the profile itself: sbx still leaves the contract out of it, which is why its live checks are switched off (see [[sbx-releases-878#Switched-off profile checks]]).
+
+**Verified 2026-11-29** on the host, with sbx 0.54.0. A random marker passed through each agent's real compile argv came back from both Claude Code and Codex, so both channels reach the model. A Claude Code smoke compile of `tests/fixtures/smoke.md` converged in two iterations, signed every page `claude/claude-sonnet-5-5`, and its transcripts show the gate passing with no failure. A Codex smoke compile did not run then, because md2okf's Codex credential check refused the pilot (`codex login status`), although the probe's model call succeeded. That separate bug is now fixed (see [[agents#Credential checks]]); the Codex smoke compile is still to be run.
+
+The unit tests are the blocks marked "Workaround for docker/sbx-releases#878" in [[tests/test_agents.py]] and [[tests/test_cli.py]].
+
+### Revert checklist
+
+Remove the workaround in the same change that adopts `delivery: inline` ([[sbx-releases-878#When it is fixed]]), never before, so no release ships with neither.
+
+1. In [[src/md2okf/agents.py]], delete the "Workaround for docker/sbx-releases#878" block (`_toml_string`, the two `_*_workaround_args` helpers, `abbreviate`) and the two `*_..._workaround_args()` splices.
+2. In [[src/md2okf/resources.py]], delete `_CONTEXT_TYPE`, `_indent`, `context_body`, `kit_instructions` and the import they alone use.
+3. In [[src/md2okf/cli.py]], delete the early `agent.compile_args("")` call in `_resolve_inputs`, and the `agents.abbreviate(...)` wrapper and the docstring sentence in `_format_sbx_exec_agent`.
+4. In the tests, delete both workaround blocks. Restore `test_claude_compile_args`, `test_codex_compile_args` and the Claude dry-run assertion in `test_claude_dry_run_resolves_its_own_sandbox_kit_workbench_and_argv`.
+5. Switch the profile checks back on, as [[sbx-releases-878#Switched-off profile checks#Switching them back on]] describes.
+6. Delete the sentences linking here in [[lat.md/driver/agents.md]] and [[lat.md/driver/cli.md]], then this page and its index entry. Run `make test-md2okf` and `make lint`, then `make test-sandbox` for both agents.
+
+## Switched-off profile checks
+
+While this issue is open, the four live checks that read the Claude Code and Codex profiles report `known` instead of `BROKEN`, so `make test-sandbox` can pass. Pi's are unchanged.
+
+The checks themselves are unchanged; only how a failure is reported differs. A `known` line is printed but not counted in `FAILED: N`. Two checks per agent are affected:
+
+| Agent | Check | File |
+| --- | --- | --- |
+| Claude Code, Codex | "the instructions sign pages as `<agent>/`" (`generated: { by: <agent>/` in the profile) | [[tests/test-sandbox-guest-common.sh]] |
+| Claude Code | "CLAUDE.md carries the md2okf instructions" (`# OKF Wiki Maintainer` in `/home/agent/.claude/CLAUDE.md`) | [[tests/test-sandbox-guest-claude.sh]] |
+| Codex | "Codex's global AGENTS.md carries the md2okf instructions" (the same heading in `/home/agent/.codex/AGENTS.md`) | [[tests/test-sandbox-guest-codex.sh]] |
+
+How it works:
+
+- **The switch.** Each affected agent's guest file sets `AGENT_PROFILE_ISSUE="docker/sbx-releases#878"`; Pi's does not.
+- **The helpers.** In the common file, `profile_broken` prints `known … (switched off: docker/sbx-releases#878 …)` when the variable is set, and calls `broken` otherwise. `known` is a new reporter that does not count.
+- **The signal.** If a switched-off check passes, `profile_ok` prints `ok` and then a `NOTE:` line saying the issue may be fixed and pointing here. That `NOTE` is the signal to start [[sbx-releases-878#When it is fixed]].
+- **The links.** Each switched-off check carries a comment naming this section. `lat` does not scan shell files, so the comments are plain text, not `@lat:` references.
+
+### Switching them back on
+
+Undo it all in the change that removes the workaround, once a fresh pilot on the fixed sbx prints both `NOTE` lines for each agent.
+
+1. Delete the `AGENT_PROFILE_ISSUE` line and its comment in [[tests/test-sandbox-guest-claude.sh]] and [[tests/test-sandbox-guest-codex.sh]].
+2. In [[tests/test-sandbox-guest-common.sh]], delete `known`, `profile_ok` and `profile_broken` with their comments, and the `AGENT_PROFILE_ISSUE` entry in the header's interface list.
+3. Turn the three call sites back into `ok`/`broken` (`profile_ok` → `ok`, `profile_broken` → `broken`), and delete their "Profile check: switched off" comments.
+4. Run `shellcheck` on the three files, and `make test-sandbox` for Claude Code and Codex. All their profile checks must print `ok`.
 
 ## Upstream direction
 
@@ -25,5 +86,6 @@ Adopt `delivery: inline` in one change, once an sbx release implements it.
 1. Move the kit frontend digest in every descriptor, and kit-tck in [[scripts/validate-spec.sh]] and [[.github/workflows/ci.yml]], to the revision that release bundles. The m.12 frontend rejects unknown config fields, so `delivery` cannot come first.
 2. Add `delivery: inline` to the `@2` entries in [[kits/md2okf-claude/md2okf-claude.yaml]] and [[kits/md2okf-codex/md2okf-codex.yaml]].
 3. Check the pinned workloads ([[src/md2okf/agents.py#CLAUDE_WORKLOAD]], [[src/md2okf/agents.py#CODEX_WORKLOAD]]) with `kit-tck inspect --descriptor`: their `agent-context` entries decide the profile. Re-pin if a newer workload is needed.
-4. Raise [[SBX_VERSION]] by "The sbx minimum" checklist in [[CONTRIBUTING.md]], but only after a fresh pilot on that release passes both instruction checks for Claude and Codex.
-5. Correct what still describes inline delivery as current: [[lat.md/kits#Kits#Shared contract]], [[lat.md/kits#Kits#Assembled sandbox]], both kit READMEs and the descriptor comments. Then remove this page.
+4. Raise [[SBX_VERSION]] by "The sbx minimum" checklist in [[CONTRIBUTING.md]], but only after a fresh pilot on that release passes the profile checks for **both** Claude and Codex: each prints `ok` followed by the `NOTE` line.
+5. In the same change, remove the [[sbx-releases-878#Workaround]] by its revert checklist.
+6. Correct what still describes inline delivery as current: [[lat.md/kits#Kits#Shared contract]], [[lat.md/kits#Kits#Assembled sandbox]], both kit READMEs and the descriptor comments. Then remove this page.
