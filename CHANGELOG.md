@@ -6,32 +6,6 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to
 [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
-## [Unreleased]
-
-### Fixed
-
-- **Claude Code and Codex compile turns receive the OKF authoring contract
-  again.** sbx 0.54.0 writes a mixin kit's instructions to a separate file
-  behind a "read only when relevant" pointer instead of `CLAUDE.md` or
-  `AGENTS.md`
-  ([docker/sbx-releases#878](https://github.com/docker/sbx-releases/issues/878)),
-  so those agents compiled without them. Until a fixed sbx ships, md2okf
-  passes the kit's instructions on every compile turn: to Claude Code as
-  `--append-system-prompt`, to Codex as `-c developer_instructions=`. No
-  sandbox is rebuilt. `--dry-run` shows the injected text as a length
-  placeholder. Pi is unaffected.
-- **A Codex sandbox with a ChatGPT login is no longer refused as "not logged
-  in".** The codex workload now routes OAuth through sbx's own model provider,
-  so `codex login status` reports no login although Codex works. md2okf now
-  accepts the sentinel the workload writes when an `openai` secret is bound
-  (`"OPENAI_API_KEY": "proxy-managed"` in `~/.codex/auth.json`), and still
-  accepts a real `codex login status` login.
-- **`make test-sandbox` reports the Claude Code and Codex profile checks as
-  `known`, not `BROKEN`, while sbx #878 is open.** Those checks read
-  `CLAUDE.md` and `AGENTS.md`, which sbx still leaves without the contract.
-  They still run, and print a `NOTE` once they pass again, which signals
-  that the sbx fix has landed.
-
 ## [0.5.0] - 2026-11-29
 
 ### Changed
@@ -79,6 +53,27 @@ and this project adheres to
 
 ### Fixed
 
+- **Claude Code and Codex compile turns receive the OKF authoring contract
+  again.** sbx 0.54.0 writes a mixin kit's instructions to a separate file
+  behind a "read only when relevant" pointer instead of `CLAUDE.md` or
+  `AGENTS.md`
+  ([docker/sbx-releases#878](https://github.com/docker/sbx-releases/issues/878)),
+  so those agents compiled without them. Until a fixed sbx ships, md2okf
+  passes the kit's instructions on every compile turn: to Claude Code as
+  `--append-system-prompt`, to Codex as `-c developer_instructions=`. No
+  sandbox is rebuilt. `--dry-run` shows the injected text as a length
+  placeholder. Pi is unaffected.
+- **A Codex sandbox with a ChatGPT login is no longer refused as "not logged
+  in".** The codex workload now routes OAuth through sbx's own model provider,
+  so `codex login status` reports no login although Codex works. md2okf now
+  accepts the sentinel the workload writes when an `openai` secret is bound
+  (`"OPENAI_API_KEY": "proxy-managed"` in `~/.codex/auth.json`), and still
+  accepts a real `codex login status` login.
+- **`make test-sandbox` reports the Claude Code and Codex profile checks as
+  `known`, not `BROKEN`, while sbx #878 is open.** Those checks read
+  `CLAUDE.md` and `AGENTS.md`, which sbx still leaves without the contract.
+  They still run, and print a `NOTE` once they pass again, which signals
+  that the sbx fix has landed.
 - **md2okf and its gate read the root `okf_version` the same way, and as
   YAML does.** An inline comment is no longer part of the value, a
   frontmatter block ends only at a line that is exactly `---` (the driver
