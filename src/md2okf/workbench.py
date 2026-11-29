@@ -443,22 +443,21 @@ def restage(
     wb: Workbench,
     *,
     inputs: Iterable[tuple[str, Path | bytes]],
-    clis_dir: Path,
     output_dir: Path,
 ) -> None:
-    """Refill the workbench's children for one run.
+    """Refill the run's own documents and wiki: work/md and work/okf.
 
     Never replaces the five mount root objects (see Workbench.ensure_roots);
     only their contents change, which is why one sandbox can serve any number
-    of runs against different inputs and outputs. The spec is not staged
-    here: stage_tooling() owns it, and every run reaches that first, through
-    ensure_sandbox(). Any OSError along the way (disk full, a permission
-    error) becomes a WorkbenchError, so a caller that only catches
-    WorkbenchError still gets a clean failure rather than a bare traceback.
+    of runs against different inputs and outputs. Neither the helper CLIs
+    nor the spec are staged here: stage_tooling() owns both, and every run
+    reaches it first, through ensure_sandbox(). Any OSError along the way
+    (disk full, a permission error) becomes a WorkbenchError, so a caller
+    that only catches WorkbenchError still gets a clean failure rather than
+    a bare traceback.
     """
     try:
         stage_inputs(wb.work_md, inputs)
-        stage_clis(clis_dir, wb.work_scripts)
         mirror_in(wb.work_okf, output_dir)
     except OSError as exc:
         raise WorkbenchError(f"staging the workbench failed: {exc}") from exc
@@ -830,9 +829,10 @@ def _clear_ownership_marker(wb: Workbench) -> None:
 def stage_tooling(wb: Workbench) -> None:
     """Stage the helper CLI projects and the bundled OKF spec.
 
-    Deliberately not part of restage(): this content does not vary per run.
-    It is the packaged CLI sources, identical for every invocation, whereas
-    work/md and work/okf are the run's own inputs and output.
+    The only writer of work/scripts and work/SPEC.md; restage() touches
+    neither. This content does not vary per run: it is the packaged CLI
+    sources and spec, identical for every invocation, whereas work/md and
+    work/okf are the run's own inputs and output.
 
     A sandbox whose work/scripts is empty still starts, and its mounts are
     still correct — but every inspectmd/inspectokf/sizeokf/merkleokf shim in

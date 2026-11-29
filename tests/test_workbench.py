@@ -419,24 +419,41 @@ def test_mirror_in_then_out_round_trips(tmp_path):
 def test_restaging_for_a_second_run_removes_the_first_runs_pages(tmp_path):
     wb = workbench.Workbench(root=tmp_path / "state" / "md2okf")
     wb.ensure_roots()
-    clis_dir = tmp_path / "clis"
-    clis_dir.mkdir()
 
     alpha_out = tmp_path / "wikis" / "alpha"
     alpha_out.mkdir(parents=True)
     (alpha_out / "alpha.md").write_text("alpha page", encoding="utf-8")
     (tmp_path / "a.md").write_text("a", encoding="utf-8")
 
-    workbench.restage(wb, inputs=[("a.md", tmp_path / "a.md")], clis_dir=clis_dir, output_dir=alpha_out)
+    workbench.restage(wb, inputs=[("a.md", tmp_path / "a.md")], output_dir=alpha_out)
     assert (wb.work_okf / "alpha.md").exists()
 
     beta_out = tmp_path / "wikis" / "beta"
     beta_out.mkdir(parents=True)
     (beta_out / "beta.md").write_text("beta page", encoding="utf-8")
-    workbench.restage(wb, inputs=[("b.md", tmp_path / "a.md")], clis_dir=clis_dir, output_dir=beta_out)
+    workbench.restage(wb, inputs=[("b.md", tmp_path / "a.md")], output_dir=beta_out)
 
     assert not (wb.work_okf / "alpha.md").exists()
     assert (wb.work_okf / "beta.md").exists()
+
+
+def test_restage_leaves_the_staged_tooling_alone(tmp_path):
+    """stage_tooling() is the only writer of work/scripts and work/SPEC.md.
+
+    restage() refills the run's own documents and wiki and nothing else, so
+    whatever the sandbox ensure staged survives it untouched.
+    """
+    wb = workbench.Workbench(root=tmp_path / "state" / "md2okf")
+    wb.ensure_roots()
+    sentinel = wb.work_scripts / "staged-by-the-ensure"
+    sentinel.write_text("kept", encoding="utf-8")
+    wb.work_spec.write_text("the staged spec", encoding="utf-8")
+    (tmp_path / "a.md").write_text("a", encoding="utf-8")
+
+    workbench.restage(wb, inputs=[("a.md", tmp_path / "a.md")], output_dir=tmp_path / "out")
+
+    assert sentinel.read_text(encoding="utf-8") == "kept"
+    assert wb.work_spec.read_text(encoding="utf-8") == "the staged spec"
 
 
 def test_mirror_out_failure_names_the_workbench_path(tmp_path, monkeypatch):
@@ -474,7 +491,6 @@ def test_restage_wraps_a_raw_oserror_as_a_workbencherror(tmp_path, monkeypatch):
         workbench.restage(
             wb,
             inputs=[],
-            clis_dir=tmp_path / "clis",
             output_dir=tmp_path / "out",
         )
 

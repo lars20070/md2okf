@@ -308,6 +308,52 @@ def test_first_run_creates_the_sandbox_and_prints_one_tsv_row(tmp_path, capsys, 
     assert (output_dir / "page.md").exists()
 
 
+def test_a_compile_stages_the_helper_clis_once(tmp_path, isolated_state, fake_sbx, monkeypatch):
+    """The CLIs are staged by the sandbox ensure alone; restage() leaves them be.
+
+    restage() used to copy them a second time, from the same source into the
+    same read-only mount, after the ensure had already done so. The snapshot
+    taken as the turn starts shows the run still reaches the agent complete:
+    its document, the existing wiki it continues, and all four CLIs.
+    """
+    real_stage_clis = workbench.stage_clis
+    calls = []
+
+    def counting_stage_clis(clis_root: Path, work_scripts: Path) -> None:
+        calls.append(clis_root)
+        real_stage_clis(clis_root, work_scripts)
+
+    monkeypatch.setattr(workbench, "stage_clis", counting_stage_clis)
+
+    doc = _md(tmp_path)
+    output_dir = tmp_path / "out"
+    output_dir.mkdir()
+    (output_dir / "index.md").write_text(
+        f'---\nokf_version: "{resources.spec_version()}"\n---\n# Index\n', encoding="utf-8"
+    )
+    (output_dir / "existing.md").write_text(CONCEPT_PAGE, encoding="utf-8")
+
+    seen: dict[str, set[str]] = {}
+
+    def snapshot_then_write() -> None:
+        wb = workbench.Workbench.default("pi")
+        seen["md"] = {p.name for p in wb.work_md.iterdir()}
+        seen["okf"] = {p.name for p in wb.work_okf.iterdir()}
+        seen["scripts"] = {p.name for p in wb.work_scripts.iterdir()}
+        _write_a_page()
+
+    fake_sbx.queue_hash("aaaa0000")
+    fake_sbx.queue_turn(['{"type": "tool_execution_start"}'], side_effect=snapshot_then_write)
+    fake_sbx.queue_hash("aaaa0000")
+
+    assert cli.main(["-o", str(output_dir), str(doc)]) == 0
+
+    assert len(calls) == 1
+    assert seen["md"] == {"doc.md"}
+    assert "existing.md" in seen["okf"]
+    assert seen["scripts"] == {"inspectmd", "inspectokf", "merkleokf", "sizeokf"}
+
+
 def test_second_run_with_unchanged_config_reuses_the_sandbox(tmp_path, isolated_state, fake_sbx):
     doc = _md(tmp_path)
     output_dir = tmp_path / "out"

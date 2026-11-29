@@ -320,16 +320,9 @@ def _run(
         return failure
 
     try:
-        clis_dir = resources.clis_dir()
-    except resources.ResourcesError as exc:
-        print(f"md2okf: {exc}", file=sys.stderr)
-        return 2
-
-    try:
         workbench.restage(
             wb,
             inputs=compile_mod.stage_items(documents),
-            clis_dir=clis_dir,
             output_dir=output_dir,
         )
     except workbench.WorkbenchError as exc:

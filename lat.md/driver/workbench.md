@@ -35,9 +35,11 @@ Tests: [[tests/test_workbench.py#test_lock_is_non_blocking_and_exclusive]] for e
 
 Staging happens in two steps: the tooling and spec on every sandbox ensure, then the run's own documents and wiki once the sandbox is ready.
 
-[[src/md2okf/workbench.py#stage_tooling]] stages the helper CLIs and the spec at the start of [[src/md2okf/workbench.py#ensure_sandbox]], interactive sessions included, so the sandbox never sees an empty scripts mount.
+[[src/md2okf/workbench.py#stage_tooling]] stages the helper CLIs and the spec at the start of [[src/md2okf/workbench.py#ensure_sandbox]], interactive sessions included, so the sandbox never sees an empty scripts mount. It is the only step that writes `work/scripts` and `work/SPEC.md`, so a compile copies the CLIs once.
 
-[[src/md2okf/workbench.py#restage]] runs only after the ensure, including its credential check, has succeeded. It stages the documents into `work/md`, the CLIs into `work/scripts` again, and mirrors `-o` into `work/okf`, so an existing wiki is continued rather than restarted. A run refused at the ensure therefore leaves the previous run's documents and wiki in the workbench.
+[[src/md2okf/workbench.py#restage]] runs only after the ensure, including its credential check, has succeeded. It stages the documents into `work/md` and mirrors `-o` into `work/okf`, so an existing wiki is continued rather than restarted. A run refused at the ensure therefore leaves the previous run's documents and wiki in the workbench.
+
+Tests: [[tests/test_workbench.py#test_ensure_sandbox_stages_tooling_for_every_caller]] and [[tests/test_workbench.py#test_ensure_sandbox_restages_tooling_when_reusing]] for the tooling step, [[tests/test_workbench.py#test_restage_leaves_the_staged_tooling_alone]] for the boundary between the two, and [[tests/test_cli.py#test_a_compile_stages_the_helper_clis_once]] for a whole compile.
 
 [[src/md2okf/workbench.py#stage_clis]] copies only each project's `pyproject.toml` and `src/`, the same subset the wheel ships. A project's `.venv`, caches, tests and lockfile never reach the sandbox.
 
