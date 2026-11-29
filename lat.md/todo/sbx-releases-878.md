@@ -79,6 +79,8 @@ The fix is opt-in: kit-spec m.13 and later default a mixin's `@2` body to `deliv
 
 The m.12 text md2okf was written against promised inline delivery. The spec changed during this issue's discussion. As of the last review, no sbx release implements `delivery`: v0.54.0 has no `delivery` handling for `agent-context`, v0.54.1 fixes only macOS secrets, and the v0.55.0 candidates have no notes.
 
+A second route is [docker/sbx-releases#767](https://github.com/docker/sbx-releases/issues/767), an open request for a flag or field that turns off lazy loading of kit instructions. If it ships first, it can replace `delivery: inline` in [[sbx-releases-878#When it is fixed]]. md2okf does not track #767 otherwise: under the workaround, the contract survives the context compaction that issue is about.
+
 ## When it is fixed
 
 Adopt `delivery: inline` in one change, once an sbx release implements it.
