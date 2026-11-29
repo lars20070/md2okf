@@ -377,7 +377,7 @@ def test_codex_anything_but_a_clean_login_is_not_ready(monkeypatch, returncode, 
 
 # --- Workaround for docker/sbx-releases#878 ----------------------------------
 #
-# Remove this block with the workaround (lat.md/todo/sbx-releases-878.md).
+# Remove this block with the workaround (lat.md/upstream/sbx-releases-878.md).
 
 _TOML_HARD = 'line one\nsay "hi" C:\\path\ttab \x7f \x00 \U0001F600 é\n'
 

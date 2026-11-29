@@ -1,4 +1,4 @@
-# To-do
+# Upstream issues
 
 Open upstream GitHub issues md2okf depends on, one page each. A page leaves this folder in the change that resolves its issue here.
 

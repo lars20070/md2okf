@@ -756,7 +756,7 @@ def test_claude_dry_run_resolves_its_own_sandbox_kit_workbench_and_argv(tmp_path
 
 # --- Workaround for docker/sbx-releases#878 ----------------------------------
 #
-# Remove this block with the workaround (lat.md/todo/sbx-releases-878.md).
+# Remove this block with the workaround (lat.md/upstream/sbx-releases-878.md).
 
 
 # @lat: [[sbx-releases-878#Workaround]]

@@ -166,7 +166,7 @@ CODEX_WORKLOAD = "docker.io/sbx/codex@sha256:eb621d203636085c03be079c27439c805c8
 # Code and Codex would compile without the authoring contract. Until a fixed
 # sbx ships `delivery: inline`, every compile turn hands the agent the kit's
 # own body through the agent's instruction channel. Revert by the checklist
-# in lat.md/todo/sbx-releases-878.md.
+# in lat.md/upstream/sbx-releases-878.md.
 # @lat: [[sbx-releases-878#Workaround]]
 
 _INSTRUCTIONS_PLACEHOLDER = "<md2okf instructions: {n} characters>"

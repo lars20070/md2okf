@@ -27,7 +27,7 @@ The review steps:
 
 The second check matters because `lat check` validates the back-references that exist but does not require any. A deleted `# @lat:` comment leaves `lat check` green, and only `lat refs` shows it is gone.
 
-The only forward-looking pages are in [[todo]], one per open upstream issue md2okf depends on. A page leaves in the change that resolves its issue here, and that change updates the sections describing the new behaviour.
+The only forward-looking pages are in [[upstream]], one per open upstream issue md2okf depends on. A page leaves in the change that resolves its issue here, and that change updates the sections describing the new behaviour.
 
 The kits carry no back-references, because any kit edit changes the sandbox fingerprint and the shared shim hook must stay byte-identical. Option lists, credential setup and release commands stay in the user and contributor docs, and this graph links to them rather than copying them.
 

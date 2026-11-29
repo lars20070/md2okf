@@ -8,7 +8,7 @@ This graph records decisions, invariants and the links between them. Option list
 - [[kits]] — the sbx kits that build each agent's sandbox, its runtime helpers and skills.
 - [[tools]] — the four helper CLIs the agent uses, and the upstream converters that feed `md/`.
 - [[development]] — workflow, testing, packaging and release, and how this graph is kept current.
-- [[todo]] — open upstream GitHub issues md2okf depends on, one page each, and what each changes here.
+- [[upstream]] — open upstream GitHub issues md2okf depends on, one page each, and what each changes here.
 
 ## Pipeline
 
