@@ -43,5 +43,5 @@ renders them. Use this to find pages already covering a topic before writing.
 - Slugs are lossy (`1981.md`, `exams.md` say nothing about content) — open the
   page when you need substance.
 - A page listed here may still be **unreachable in the wiki** if no `index.md`
-  links it. The gate does catch that — `okfctl lint` reports it as an `orphan`,
-  which usually means the indexes need `okfctl index build`.
+  links it. The gate does catch that — its lint step reports it as an `orphan`,
+  which usually means the indexes need `okfctl index build --no-ignore "$PWD"`.

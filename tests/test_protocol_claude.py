@@ -166,7 +166,8 @@ def _run(fake_sbx, tmp_path, lines, returncode):
     fake_sbx.register(NAME)
     wb = workbench.Workbench(root=tmp_path / "state")
     wb.ensure_roots()
-    (wb.work_okf / "page.md").write_text("seed", encoding="utf-8")
+    # A concept page (OKF §3.2), so the wiki the turn converges on is not empty.
+    (wb.work_okf / "page.md").write_text("---\ntype: Chapter\n---\n# Seed\n", encoding="utf-8")
     source = tmp_path / "doc.md"
     source.write_text("# doc", encoding="utf-8")
     fake_sbx.queue_hash("aaaa0000")

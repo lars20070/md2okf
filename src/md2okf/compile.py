@@ -231,7 +231,10 @@ def compile_document(
     """
     document_path = wb.work_md / doc.basename
     hash_before = wiki_root_hash(name, wb.work_okf)
-    had_markdown_before = workbench.has_markdown(wb.work_okf)
+    # Whether -o holds a concept: true when the run continues a wiki, and once
+    # any iteration has mirrored one out. From then on a turn that leaves no
+    # concept is never mirrored, so -o keeps the last good copy.
+    output_has_concept = workbench.has_concept_page(wb.work_okf)
 
     iteration = 0
     current_hash = hash_before
@@ -285,6 +288,12 @@ def compile_document(
                 f"{agent.name} session made no tool calls -- it did not follow the skill", document=doc.display
             )
 
+        has_concept = workbench.has_concept_page(wb.work_okf)
+        if output_has_concept and not has_concept:
+            raise CompileError(
+                f"iteration {iteration} left the wiki with no concept page; {output_dir} was left as it was",
+                document=doc.display,
+            )
         try:
             workbench.mirror_out(wb.work_okf, output_dir)
         except workbench.WorkbenchError as exc:
@@ -293,6 +302,7 @@ def compile_document(
             # failed mirror-out is a failed run for *this* document (exit 1),
             # not a setup problem decided before any work started.
             raise CompileError(str(exc), document=doc.display) from exc
+        output_has_concept = output_has_concept or has_concept
 
         next_hash = wiki_root_hash(name, wb.work_okf)
         if on_progress is not None:
@@ -301,7 +311,10 @@ def compile_document(
             break
         current_hash = next_hash
 
-    if not had_markdown_before and not workbench.has_markdown(wb.work_okf):
-        raise CompileError("the wiki is still empty after compiling", document=doc.display)
+    # A concept, not just any Markdown: init-okf.sh's index.md and log.md, or a
+    # README.md the agent leaves alone, are no content, and a run that leaves
+    # only those compiled nothing.
+    if not workbench.has_concept_page(wb.work_okf):
+        raise CompileError("the wiki is still empty after compiling: it has no concept page", document=doc.display)
 
     return Row(path=doc.display, iterations=iteration, hash_before=hash_before, hash_after=current_hash)

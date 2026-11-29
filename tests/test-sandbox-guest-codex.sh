@@ -16,6 +16,10 @@ AGENT_CONFIG_DIR="${HOME}/.codex"
 # workspace is not a git repository (measured by the Codex spike), and the
 # workload's agent-context@2 profile, which the kit's body joins.
 AGENT_INSTRUCTIONS="${HOME}/.codex/AGENTS.md"
+# Workaround for docker/sbx-releases#878: sbx 0.54.0 leaves the kit contract
+# out of AGENTS.md, so the two profile checks report `known`, not BROKEN.
+# Delete this line to switch them back on: lat.md/upstream/sbx-releases-878.md, section "Switched-off profile checks".
+AGENT_PROFILE_ISSUE="docker/sbx-releases#878"
 skills="${HOME}/.agents/skills"
 AGENT_SKILLS_DIR="${skills}"
 AGENT_RUNTIME_PATHS="${AGENT_INSTRUCTIONS} ${skills}/compile-okf/ ${skills}/curate-okf/ ${skills}/inspect-md/ ${skills}/inspect-okf/ ${skills}/merkle-okf/ ${skills}/size-okf/"
@@ -28,6 +32,7 @@ agent_checks() {
 	# instructions or no skill.
 	check_file "${skills}/compile-okf/SKILL.md"
 	check_exec "${skills}/compile-okf/scripts/check-okf.sh"
+	check_exec "${skills}/compile-okf/scripts/init-okf.sh"
 	check_file "${skills}/compile-okf/scripts/frontmatter-guard.py"
 	check_file "${skills}/inspect-md/SKILL.md"
 	check_file "${skills}/inspect-okf/SKILL.md"
@@ -35,10 +40,12 @@ agent_checks() {
 	check_file "${skills}/merkle-okf/SKILL.md"
 	check_file "${skills}/curate-okf/SKILL.md"
 
+	# Profile check: switched off while docker/sbx-releases#878 is open
+	# (AGENT_PROFILE_ISSUE above; lat.md/upstream/sbx-releases-878.md, section "Switched-off profile checks").
 	if grep -q "^# OKF Wiki Maintainer" "${AGENT_INSTRUCTIONS}" 2>/dev/null; then
-		ok "Codex's global AGENTS.md carries the md2okf instructions"
+		profile_ok "Codex's global AGENTS.md carries the md2okf instructions"
 	else
-		broken "Codex's global AGENTS.md does not carry the md2okf instructions: ${AGENT_INSTRUCTIONS}"
+		profile_broken "Codex's global AGENTS.md does not carry the md2okf instructions: ${AGENT_INSTRUCTIONS}"
 	fi
 	if grep -q "The Codex CLI is installed at" "${AGENT_INSTRUCTIONS}" 2>/dev/null; then
 		ok "Codex's global AGENTS.md keeps the workload's own guidance"
@@ -63,10 +70,16 @@ agent_checks() {
 	fi
 
 	# Credentials: the same local, unpaid probe md2okf runs before every
-	# compile. Reports a verdict only, never account details.
-	if timeout 30 codex login status 2>&1 | grep -q "Logged in"; then
+	# compile (agents._codex_check_credentials). The workload writes the
+	# proxy sentinel to auth.json exactly when an openai secret is bound; under
+	# ChatGPT OAuth `codex login status` reports no login although Codex
+	# works, so it is only the fallback. Reports a verdict only, never
+	# account details.
+	if jq -e '.OPENAI_API_KEY == "proxy-managed"' /home/agent/.codex/auth.json >/dev/null 2>&1; then
+		ok "openai credential: the workload's proxy sentinel is in auth.json"
+	elif timeout 30 codex login status 2>&1 | grep -q "Logged in"; then
 		ok "codex login status: logged in"
 	else
-		broken "codex login status: not logged in (sbx secret set openai, then rebuild)"
+		broken "no openai credential: no proxy sentinel in auth.json and codex login status not logged in (sbx secret set openai --oauth, then rebuild)"
 	fi
 }

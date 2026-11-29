@@ -18,17 +18,21 @@ How one compile run turns its inputs into documents and drives the agent over ea
 
 Each iteration is one fresh agent turn, started with the agent's own first-turn prompt. From the second iteration on, [[src/md2okf/compile.py#CONTINUATION_PROMPT]] is appended, telling the agent the wiki may hold partial work and to continue at the first gap rather than start over.
 
-A first pass that leaves the hash unchanged is convergence, not failure: one iteration, equal hashes. Hitting the cap is a failure that names the document. If the wiki held no Markdown before and still holds none afterwards, the run fails, because a converged empty wiki means nothing was compiled.
+A first pass that leaves the hash unchanged is convergence, not failure: one iteration, equal hashes. Hitting the cap is a failure that names the document.
 
-Tests: [[tests/test_compile.py#test_loop_runs_until_hash_stabilises]], [[tests/test_compile.py#test_continuation_prompt_appended_from_iteration_two]] and [[tests/test_compile.py#test_iteration_cap_is_a_failure_naming_the_document]].
+A converged wiki must hold a concept, on a new run and on an extension alike, or the run fails as "still empty": nothing was compiled. [[src/md2okf/workbench.py#has_concept_page]] counts what OKF §3.2 calls a concept, a non-reserved `*.md` file outside dot-paths whose frontmatter sets a `type` YAML does not read as null. It reads only regular files, so a symlink or FIFO the agent left is never opened (see [[workbench#Path safety]]). So the `index.md` and `log.md` that `init-okf.sh` writes are no content, and neither is a `README.md` the agent was told to leave alone.
+
+Once `-o` holds a concept, because the run continues a wiki or an earlier iteration mirrored one out, a turn that leaves none fails before it is mirrored. Mirroring propagates deletions, so mirroring that turn would wipe the last good copy.
+
+Tests: [[tests/test_compile.py#test_loop_runs_until_hash_stabilises]], [[tests/test_compile.py#test_continuation_prompt_appended_from_iteration_two]], [[tests/test_compile.py#test_iteration_cap_is_a_failure_naming_the_document]], [[tests/test_compile.py#test_wiki_empty_before_and_after_is_a_failure]], [[tests/test_compile.py#test_a_turn_that_leaves_only_the_scaffold_is_still_empty]], [[tests/test_compile.py#test_a_readme_alone_is_no_content]], [[tests/test_compile.py#test_a_turn_that_removes_every_concept_is_never_mirrored]] and [[tests/test_compile.py#test_a_later_turn_cannot_undo_the_first_turns_pages]].
 
 ## Convergence
 
 [[src/md2okf/compile.py#wiki_root_hash]] runs `merkleokf --nolog -L 0` on the workbench wiki inside the sandbox and validates the root digest it prints.
 
-`--nolog` leaves the root `log.md` out of the hash, so a turn that only appends a log entry still counts as no change. A failed `merkleokf`, a missing root row or a malformed digest raises an error, so a broken hash can never read as convergence.
+`--nolog` leaves the root `log.md` out of the hash, so a turn that only appends a log entry still counts as no change. Every `index.md` stays in it, so an index build that wrote different bytes each time would keep the hash moving (see [[lat.md/kits#Skills#Creating the wiki and its indexes]]). A failed `merkleokf`, a missing root row or a malformed digest raises an error, so a broken hash can never read as convergence.
 
-A stable hash means the agent stopped changing the wiki. It does not mean the wiki is correct: correctness is the job of the agent's own gate (see [[lat.md/kits#Skills]]).
+A stable hash means the agent stopped changing the wiki. It does not mean the wiki is correct: correctness is the job of the agent's own gate (see [[lat.md/kits#Skills#The gate]]).
 
 ## Turn verdict
 

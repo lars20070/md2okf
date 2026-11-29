@@ -15,6 +15,10 @@ AGENT_CONFIG_DIR="${HOME}/.claude"
 # The workload's agent-context@2 profile: its own generic notes, then the
 # kit's OKF contract.
 AGENT_INSTRUCTIONS="${HOME}/.claude/CLAUDE.md"
+# Workaround for docker/sbx-releases#878: sbx 0.54.0 leaves the kit contract
+# out of CLAUDE.md, so the two profile checks report `known`, not BROKEN.
+# Delete this line to switch them back on: lat.md/upstream/sbx-releases-878.md, section "Switched-off profile checks".
+AGENT_PROFILE_ISSUE="docker/sbx-releases#878"
 skills="${HOME}/.claude/skills"
 AGENT_SKILLS_DIR="${skills}"
 # Only md2okf's own skills: ~/.claude/skills may also hold the host's shared
@@ -28,6 +32,7 @@ agent_checks() {
 	# can leave Claude with no skill.
 	check_file "${skills}/compile-okf/SKILL.md"
 	check_exec "${skills}/compile-okf/scripts/check-okf.sh"
+	check_exec "${skills}/compile-okf/scripts/init-okf.sh"
 	check_file "${skills}/compile-okf/scripts/frontmatter-guard.py"
 	check_file "${skills}/inspect-md/SKILL.md"
 	check_file "${skills}/inspect-okf/SKILL.md"
@@ -37,10 +42,12 @@ agent_checks() {
 
 	# Both bodies reached the profile: the kit's whole OKF contract, and the
 	# workload's own guidance, which v3 composes into the same file.
+	# Profile check: switched off while docker/sbx-releases#878 is open
+	# (AGENT_PROFILE_ISSUE above; lat.md/upstream/sbx-releases-878.md, section "Switched-off profile checks").
 	if grep -q "^# OKF Wiki Maintainer" "${AGENT_INSTRUCTIONS}" 2>/dev/null; then
-		ok "CLAUDE.md carries the md2okf instructions"
+		profile_ok "CLAUDE.md carries the md2okf instructions"
 	else
-		broken "CLAUDE.md does not carry the md2okf instructions: ${AGENT_INSTRUCTIONS}"
+		profile_broken "CLAUDE.md does not carry the md2okf instructions: ${AGENT_INSTRUCTIONS}"
 	fi
 	if grep -q "Claude Code is installed at" "${AGENT_INSTRUCTIONS}" 2>/dev/null; then
 		ok "CLAUDE.md keeps the workload's own guidance"

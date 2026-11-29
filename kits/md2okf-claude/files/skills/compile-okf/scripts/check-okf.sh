@@ -20,19 +20,31 @@ set -uo pipefail
 # negative case — is checked in place, against that same spec.
 #
 # What blocks and what only advises:
-#   BLOCK   okfctl validate            OKF spec floor (a non-empty `type`)
-#   BLOCK   frontmatter-guard.py       the wiki's own frontmatter and log conventions
+#   BLOCK   okfctl validate            OKF spec floor: frontmatter parses, and the
+#                                      reserved files follow §8 and §9
+#   BLOCK   frontmatter-guard.py       a string `type` on every page, and the wiki's
+#                                      own frontmatter and log conventions
 #   BLOCK   okfctl lint                defect checks only — see BLOCKING_CHECKS below
 #   BLOCK   okfctl analyze             internal links that resolve to nothing
 #   BLOCK   okfctl index check         a stale, hand-edited or wrong index.md
-#   advise  okfctl lint                missing-xref and coverage-gap, printed not enforced
+#   advise  okfctl lint                missing-xref, coverage-gap, tag-hygiene,
+#                                      footnote-definition and footnote-ref-repeat,
+#                                      printed not enforced
 #
 # The lint split is deliberate. A defect has one correct fix; a judgment finding
-# may not, and this gate runs unattended inside the compile loop.
+# may not, and this gate runs unattended inside the compile loop. The list is an
+# allowlist, so a check a new okfctl adds only advises until someone decides it
+# should block.
+#
+# Every okfctl walk passes --no-ignore. okfctl's own default skips directories
+# such as build/, dist/ and vendor/ at any depth, but the spec excludes only
+# dot-paths (§3.2), so a topic directory with one of those names is part of the
+# wiki and must be checked like any other.
 
 # Lint checks that fail the gate. Everything else okfctl lint reports is printed
 # as advice. Keep in sync with the curate-okf skill.
-BLOCKING_CHECKS='["broken-link","orphan","type-hygiene","status-lifecycle","spec-version"]'
+BLOCKING_CHECKS='["broken-link","orphan","type-hygiene","status-lifecycle","spec-version",'\
+'"source-missing-resource","timestamp-form","verified-event","superseded-by"]'
 
 script_dir="$(CDPATH='' cd -- "$(dirname -- "${BASH_SOURCE[0]}")" && pwd)"
 guard="${script_dir}/frontmatter-guard.py"
@@ -62,7 +74,7 @@ status=0
 # regardless, while git drift stays advisory — okf/ is gitignored, so on the
 # host every node looks drifted and --strict would be pure noise.
 echo "== okfctl validate =="
-if ! okfctl validate "${bundle}"; then
+if ! okfctl validate --no-ignore "${bundle}"; then
 	status=1
 fi
 
@@ -81,17 +93,17 @@ fi
 # so the two can never disagree about what was found.
 echo
 echo "== okfctl lint =="
-lint_json="$(okfctl lint --json "${bundle}")"
+lint_json="$(okfctl lint --json --no-ignore "${bundle}")"
 lint_status=$?
 if [[ "${lint_status}" -ne 0 ]] || [[ -z "${lint_json}" ]]; then
-	echo "Error: could not read 'okfctl lint --json ${bundle}'." >&2
+	echo "Error: could not read 'okfctl lint --json --no-ignore ${bundle}'." >&2
 	exit 2
 fi
 
 # Parse before counting: jq prints nothing on invalid JSON, and [[ "" -eq 0 ]]
 # is true, so an unreadable report would otherwise pass as "no findings".
 if ! jq -e 'type == "array"' <<<"${lint_json}" >/dev/null; then
-	echo "Error: 'okfctl lint --json ${bundle}' did not print a JSON array." >&2
+	echo "Error: 'okfctl lint --json --no-ignore ${bundle}' did not print a JSON array." >&2
 	exit 2
 fi
 
@@ -120,10 +132,10 @@ fi
 # would have written.
 echo
 echo "== dangling links =="
-analyze_json="$(okfctl analyze --json "${bundle}")"
+analyze_json="$(okfctl analyze --json --no-ignore "${bundle}")"
 analyze_status=$?
 if [[ "${analyze_status}" -ne 0 ]] || [[ -z "${analyze_json}" ]]; then
-	echo "Error: could not read 'okfctl analyze --json ${bundle}'." >&2
+	echo "Error: could not read 'okfctl analyze --json --no-ignore ${bundle}'." >&2
 	exit 2
 fi
 
@@ -131,7 +143,7 @@ dangling="$(jq -r '.coverage_gaps.dangling_links[]? | "dangling-link: \(.from) -
 	<<<"${analyze_json}")"
 jq_status=$?
 if [[ "${jq_status}" -ne 0 ]]; then
-	echo "Error: could not parse 'okfctl analyze --json ${bundle}'." >&2
+	echo "Error: could not parse 'okfctl analyze --json --no-ignore ${bundle}'." >&2
 	exit 2
 fi
 
@@ -145,10 +157,12 @@ fi
 # 5. The reserved index.md files are generated, never hand-written. This fails
 # closed on a stale index (a page added without a rebuild), on a hand-edited
 # one, and on an index entry pointing at a page that does not exist. Regenerate
-# with `okfctl index build`.
+# with `okfctl index build --no-ignore`. An index.md that build keeps because it
+# holds prose okfctl does not write keeps failing here: that is the signal to
+# the wiki's owner, and no unattended run may force a rebuild over it.
 echo
 echo "== index check =="
-if ! okfctl index check "${bundle}"; then
+if ! okfctl index check --no-ignore "${bundle}"; then
 	status=1
 fi
 

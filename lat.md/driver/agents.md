@@ -26,6 +26,8 @@ A compile turn starts the agent with no MCP servers, because a compile uses none
 
 Pi gets `--no-mcp` and drops its `tool_search` loader. Claude Code gets `--strict-mcp-config` with no config, which excludes both the workload's gateway and any claude.ai connectors. Codex gets a `-c` override disabling the workload's gateway; an empty `mcp_servers` table was measured not to remove it. Interactive sessions keep MCP. Removing MCP tools does not remove GitHub access: a bound `github` secret still reaches `gh` and `git` through the shell.
 
+While docker/sbx-releases#878 is open, the Claude Code and Codex compile argv also carry the kit's authoring contract, as `--append-system-prompt` and `-c developer_instructions=` respectively (see [[sbx-releases-878#Workaround]]).
+
 ## Workspace root rule
 
 Every first-turn prompt ends with [[src/md2okf/agents.py#WORKSPACE_ROOT_RULE]], telling the agent it is already in the wiki and must never create an `okf/` child directory.
@@ -38,7 +40,7 @@ Each prompt names the agent's compile skill the way that agent activates it reli
 
 Each agent's credential check runs on every create and every reuse, so it must be local, unpaid and non-interactive: an environment sentinel or an auth-status command, never a model request.
 
-Pi requires `OPENROUTER_API_KEY` to be the proxy-managed sentinel. Claude Code requires `claude auth status` to report it is logged in, and Codex requires `codex login status` to succeed. Every remedy ends with `_rebuild_hint`, because sbx injects credentials only when a sandbox is created: a secret set afterwards never reaches the existing sandbox, so it must be removed and rebuilt.
+Pi requires `OPENROUTER_API_KEY` to be the proxy-managed sentinel. Claude Code requires `claude auth status` to report it is logged in, and Codex requires the workload's proxy sentinel, `"OPENAI_API_KEY": "proxy-managed"` in `/home/agent/.codex/auth.json`, or else `codex login status` to report a login. The workload writes that sentinel exactly when the host binds an `openai` secret. Under ChatGPT OAuth it routes Codex through sbx's own model provider, and `codex login status` then reports no login although model calls work, so the status command alone refused working sandboxes ([[src/md2okf/agents.py#_codex_check_credentials]]). Every remedy ends with `_rebuild_hint`, because sbx injects credentials only when a sandbox is created: a secret set afterwards never reaches the existing sandbox, so it must be removed and rebuilt.
 
 ## Event record
 

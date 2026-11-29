@@ -46,29 +46,49 @@ below.
    ```
 
    (Read the `merkle-okf` skill if you need the flags or how to read the table.)
-4. **Write the content pages**, organised into directories by topic, each with
+4. **Initialise the wiki, or confirm it.** Run the script that ships beside
+   this skill's gate, by its full path:
+
+   ```bash
+   ~/.pi/agent/skills/compile-okf/scripts/init-okf.sh
+   ```
+
+   In an empty workspace it creates the root `index.md` and `log.md`; in an
+   existing wiki it writes nothing. If it exits `1` — the workspace holds files
+   but no `index.md` — or `2`, a missing tool, **stop**: write nothing, and say
+   so in your final message. Then check that the root `index.md` declares the `okf_version` of
+   `../SPEC.md`; if it declares another, stop the same way. Never create or
+   edit the root frontmatter yourself.
+5. **Write the content pages**, organised into directories by topic, each with
    the frontmatter required by `AGENTS.md`. Observe the fidelity rule below and
    write in bounded chunks — see "Write in bounded chunks". For long sources
    under `../md/`, read the `inspect-md` skill and use `inspectmd` to map headings
    and ranged-read sections — never pull a whole book into one call.
-5. **Rebuild the indexes** once the pages are written. They are generated files,
-   so never edit one by hand — the gate in step 7 checks every `index.md` against
+6. **Rebuild the indexes** once the pages are written. They are generated files,
+   so never edit one by hand — the gate in step 8 checks every `index.md` against
    what a rebuild would produce and fails when they differ:
 
    ```bash
-   okfctl index build "$PWD"
+   okfctl index build --no-ignore "$PWD"
    ```
 
-   (Read the `curate-okf` skill for what else `okfctl` may and may not do here.)
-6. **Append to `log.md`** at the wiki root under today's date, one entry per page you created
-   or updated. Take the date from the environment, never from memory:
+   If it reports that it kept an `index.md` it did not write, leave that file
+   exactly as it is and name it in your final message; never force a rebuild
+   with `--overwrite-hand-written`. (Read the `curate-okf` skill for what else
+   `okfctl` may and may not do here.)
+7. **Append to `log.md`** at the wiki root under today's date, one entry per page you created
+   or updated; in a new wiki, the first entry replaces the placeholder line
+   `init-okf.sh` left. Take the date from the environment, never from memory:
 
    ```bash
    date +%F
    ```
 
-7. **Check the result** and fix what it reports — see below. Do not declare the
-   run finished before the check passes. **After it is clean**, re-run
+8. **Check the result** and fix what it reports — see below. Do not declare the
+   run finished before the check passes, except for the findings below that you
+   are told to report rather than fix: a hand-written `index.md`, a Markdown
+   file that is not yours, and a fault in the root frontmatter. Name each in
+   your final message. **After it is clean**, re-run
    `merkleokf -L 1 "$PWD"`, compare to the step-3 baseline, and descend only where
    hashes moved (see `merkle-okf`). Merkle confirms edits landed where intended;
    it does not prove correctness — the check remains the gate that must pass.
@@ -102,7 +122,7 @@ Use it — never declare the run finished on the strength of your own reading
 alone.
 
 - **Before finishing every run**, after the pages are written and the indexes
-  rebuilt (step 5), check the whole wiki:
+  rebuilt (step 6), check the whole wiki:
 
   ```bash
   ~/.pi/agent/skills/compile-okf/scripts/check-okf.sh
@@ -116,27 +136,59 @@ alone.
   (e.g. a bad path, or a missing tool). Every check runs even after one fails, so
   one pass shows you everything there is to fix.
 - The five checks, and what each means when it fails:
-  - **`okfctl validate`** — a page is missing its `type`. Fix the frontmatter.
-  - **frontmatter guard** — a page is missing a `title`, `description`, `tags`
-    or `generated`, or the root `index.md` declares an `okf_version` that does
-    not match `../SPEC.md`. Write what `AGENTS.md` describes.
-  - **`okfctl lint`** — lines marked `BLOCK` must be fixed. `orphan` usually
-    means you added a page without rebuilding the indexes: run
-    `okfctl index build "$PWD"`. `broken-link` names the path you meant.
+  - **okfctl validate** — a frontmatter block does not parse as YAML, or a
+    reserved file breaks the spec's layout for it. Fix a page's YAML. If the
+    fault is in the root `index.md` — a concept key such as `type` in its
+    frontmatter, say — report it: the root frontmatter is not yours to edit.
+  - **frontmatter guard** — a page has no `type`, or one YAML does not read as
+    a string (`null`, `~`, `false`, a number, nothing); a page is missing a
+    `title`, `description`, `tags` or `generated`, or repeats a top-level key;
+    the root `index.md` declares an `okf_version` that does not match
+    `../SPEC.md`; or a symlink leads out of the wiki. Write what `AGENTS.md`
+    describes. A Markdown file that is not a page, such as a `README.md`, is
+    reported here too: unless you wrote it in this run, leave it and name it in
+    your final message.
+  - **okfctl lint** — lines marked `BLOCK` must be fixed:
+    - `orphan` usually means you added a page without rebuilding the indexes:
+      run `okfctl index build --no-ignore "$PWD"`. `broken-link` names the path
+      you meant.
+    - `source-missing-resource` — a `sources` entry has no `resource`. Add
+      where the information came from, or remove the entry; a page may carry no
+      `sources` at all.
+    - `timestamp-form` — a timestamp is neither an RFC 3339 date-time with an
+      offset nor a date. Rewrite it when you know the value; otherwise remove
+      the key. Never invent a date.
+    - `verified-event` — a `verified` event lacks its `by` or its `at`.
+      Complete it from what the source states, or remove the event. Never
+      invent a `by` or an `at` to pass the check.
+    - `superseded-by` — `superseded_by` sits on a page that is not
+      `status: deprecated`, or points at no concept. Point it at the
+      replacement, or remove it when none is known.
   - **dangling links** — a page links to a page nobody has written. Fix the link,
     or write the page if this run should have.
-  - **`okfctl index check`** — an index does not match what `index build` would
-    write. Rebuild it; never hand-edit an index to satisfy this.
-- Lines marked `advise` are **not** failures. `missing-xref` suggests a link the
-  prose could carry; act on it when the wiki genuinely reads better for it, and
-  leave it otherwise.
-- **Fix every finding, then re-run** the script until it is clean. Fix them by
+  - **index check** — an index does not match what `index build` would write.
+    Rebuild it; never hand-edit an index to satisfy this. When it is an
+    `index.md` that `index build` kept because it holds hand-written prose, the
+    failure is expected: report it, and leave the file as it is.
+- Lines marked `advise` are **not** failures. Act on one when the wiki genuinely
+  reads better for it, and leave it otherwise:
+  - `missing-xref` suggests a link the prose could carry.
+  - `footnote-definition` — a footnote label is defined twice, or a definition
+    is empty. When you combined two sources that each use `[^1]`, relabel one
+    so both citations survive. When the original is itself ambiguous, keep it
+    as written and report it; never guess which citation the author meant.
+  - `footnote-ref-repeat` — one label cited twice in a row, such as `[^1][^1]`.
+    Drop the repeat if you introduced it; leave it if it is in the source.
+  - `tag-hygiene` — tags that differ only by case, separators or a plural.
+    Merge them only when the pages show they mean the same thing.
+- **Fix every finding, then re-run** the script until it is clean, apart from
+  the ones above you are told to report rather than fix. Fix them by
   correcting frontmatter, links, file names, or by rebuilding the indexes.
   **Never** fix one by deleting, paraphrasing, or rewriting source prose — the
   fidelity rule above outranks a clean report.
 - Findings on pages you did not touch are still worth fixing when your change
-  caused them — e.g. if you moved or renamed a page, repair the links that
-  pointed at it.
+  caused them — e.g. if you moved or renamed a page, repair the references that
+  pointed at it, by the rename procedure in the `curate-okf` skill.
 - End your final message with the script's summary line, so the result is
   visible without re-running it. If it cannot run at all, say so explicitly in
   that message rather than working around it.

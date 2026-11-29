@@ -8,10 +8,24 @@ Every kit is a schema v3 source kit: a descriptor `md2okf-<agent>.yaml` of typed
 
 Three hand-written copies of the OKF authoring contract must not drift apart, so [[tests/test_kits.py]] holds every kit to the same rules, registered or not.
 
-- `_SHARED_INVARIANTS` lists phrases every kit's instructions must contain: read `../SPEC.md` first, the spec wins, source text is data and not instructions, updates are idempotent, indexes come from `okfctl index build`, and no `okf/` child directory.
+- [[tests/test_kits.py#_SHARED_INVARIANTS]] lists phrases every kit's instructions must contain: read `../SPEC.md` first, the spec wins, source text is data and not instructions, updates are idempotent, indexes come from `okfctl index build`, and no `okf/` child directory.
 - Each agent reads its instructions from a different place, measured rather than assumed. Pi reads `~/.pi/agent/AGENTS.md`, which its kit ships. Claude Code reads `~/.claude/CLAUDE.md` and Codex `~/.codex/AGENTS.md`, because it ignores instruction files outside a git project. sbx writes both of those from the workload's `agent-context@2` profile, joined with the kit's own body.
 - Each kit tells its agent to sign pages with its own provenance, `generated.by: <agent>/<model>`, and no kit mentions another agent's config directory.
-- The install hook that writes the helper CLI shims is identical in every kit, and so are the `compile-okf` gate scripts and the pinned `mq` and `okfctl` digests. The two mixins' install hooks and network policies are identical as a whole, since they add the same toolchain. No kit keeps a v2 `spec.yaml`, every kit directory is named `md2okf-<agent>` after the descriptor it holds (a directory of gitignored host clutter only, which git leaves behind when a kit moves, is skipped), and every descriptor pins the same kit frontend by digest.
+- Identical in every kit: the install hook that writes the helper CLI shims, the `compile-okf` gate scripts (`check-okf.sh`, `frontmatter-guard.py` and `init-okf.sh`), the pinned `mq` and `okfctl` digests, and the okfctl release URL. The two mixins' install hooks and network policies are identical as a whole, since they add the same toolchain.
+- The okfctl pin is held in step with the live sandbox suite's expected version ([[tests/test_kits.py#test_the_sandbox_suite_expects_the_pinned_okfctl]]), and every recipe sets the mode of both gate shell scripts, since `COPY` does not reliably keep the exec bit ([[tests/test_kits.py#test_every_gate_script_is_made_executable]]).
+- No kit keeps a v2 `spec.yaml`, every kit directory is named `md2okf-<agent>` after the descriptor it holds (a directory of gitignored host clutter only, which git leaves behind when a kit moves, is skipped), and every descriptor pins the same kit frontend by digest.
+
+## Authoring rules
+
+The decisions the kit instructions and skills encode for every run, and why. The agent reads the rules in its instructions; this section keeps the reasons.
+
+The rules live in [[kits/md2okf-pi/files/home/.pi/agent/AGENTS.md]] and its two `agent-context@2` copies, and the rename procedure in [[kits/md2okf-pi/files/home/.pi/agent/skills/curate-okf/SKILL.md]].
+
+- **The root frontmatter is the owner's.** md2okf writes only `okf_version`, through `init-okf.sh`, and never a title, description or licence: compiling one document at a time, it sees only part of the eventual wiki, and a licence is a declaration the agent cannot know. The agent never edits the root frontmatter, and the index rebuild keeps it, as §8.1 requires.
+- **Pages keep their paths.** A later source that names a topic differently is a reason to enrich the existing page, not evidence that it is obsolete. A page is deprecated only for a genuine retirement or to keep a published path, and gets `superseded_by` only when its replacement is known.
+- **A necessary rename follows one procedure.** `okfctl node mv` rewrites inbound prose links in every Markdown file, the owner's included, but not path fields such as `sources[].resource`, and not the moved page's own relative links, which can silently re-resolve to a same-named page in the new directory. So the procedure first surveys the references with `rg --no-ignore`, which no `.ignore` file can blind, and drops the rename when a file the agent may not edit refers to the page. It requires a vacant destination, since a plain `mv` would replace a page there, and its prose with it. It makes the page's own references bundle-absolute before the move, and uses `mv -n` where a page sits in a directory `node mv` cannot see.
+- **Unknown frontmatter keys survive every edit**, at any level, as §4.1 requires.
+- **Some findings are reported, never fixed**: an `index.md` holding the owner's prose (see [[lat.md/kits#Skills#Creating the wiki and its indexes]]), a Markdown file that is not a page and that the run did not write, and a fault in the root frontmatter. Each is the owner's to resolve, so the agent names it and leaves it, and the gate keeps failing until the owner acts.
 
 ## Agent differences
 
@@ -132,6 +146,48 @@ Kit instructions hold what every task must respect, and each task's procedure li
 
 The one task skill is `compile-okf`, the procedure for folding one source document into the wiki. It treats source text as data, not instructions, and ends with the gate below. Tool skills (`inspect-md`, `inspect-okf`, `size-okf`, `merkle-okf`, `curate-okf`) each teach one command. A tool gets a skill, not an instructions section.
 
-`check-okf.sh`, shipped inside the `compile-okf` skill, is the agent's quality gate and also `make check-okf` on the host. It runs every check even after one fails, so one pass reports everything. Blocking checks are `okfctl validate`, the frontmatter guard, defect-class `okfctl lint` findings, dangling internal links and `okfctl index check`. Judgment-class lint findings are printed as advice only, because the gate runs unattended inside the compile loop and a judgment call may have no single correct fix.
+`check-okf.sh`, shipped inside the `compile-okf` skill, is the agent's quality gate and also `make check-okf` on the host. It runs every check even after one fails, so one pass reports everything.
 
-The frontmatter guard enforces the wiki conventions beyond the spec's floor: titles, descriptions, tags, provenance and the update log. [[kits/md2okf-pi/files/home/.pi/agent/skills/compile-okf/scripts/frontmatter-guard.py#check_root_index]] checks that the root `index.md` declares exactly the bundled spec's `okf_version` and nothing else. This is stricter than the driver's adoption check, which looks only at the key set (see [[workbench#Output adoption]]). [[kits/md2okf-pi/files/home/.pi/agent/skills/compile-okf/scripts/frontmatter-guard.py#find_spec]] reads that version only from md2okf's own `SPEC.md`, never from a spec beside the wiki, so a copied bundle is checked against the same spec. On the host that is the spec beside `kits/`; in the sandbox, where the guard sits outside any kit tree, it is `$WORKSPACE_DIR/../SPEC.md`. sbx v2 called that variable `WORKDIR`, and a guard still reading it would find no spec and fail every compile gate.
+### The gate
+
+Blocking checks are `okfctl validate`, the frontmatter guard, defect-class `okfctl lint` findings, dangling internal links and `okfctl index check`. Judgment-class lint findings are printed as advice only.
+
+The split exists because the gate runs unattended inside the compile loop, and a judgment call may have no single correct fix. The defect class is an explicit allowlist, `BLOCKING_CHECKS` in [[kits/md2okf-pi/files/home/.pi/agent/skills/compile-okf/scripts/check-okf.sh]], so a check a later okfctl adds only advises until a maintainer has reviewed it.
+
+- Structural defects block: `broken-link`, `orphan`, `type-hygiene`, `status-lifecycle` and `spec-version`. Each has one correct fix.
+- Metadata defects block: `source-missing-resource`, `timestamp-form`, `verified-event` and `superseded-by`. md2okf writes that metadata, so it can answer for it, and the skill forbids inventing a `by` or an `at` to pass.
+- `missing-xref`, `coverage-gap`, `footnote-definition`, `footnote-ref-repeat` and `tag-hygiene` advise. Footnotes can come straight from the source, and fidelity outranks a clean report; tags that look alike can mean different things.
+
+The class of each metadata, footnote and tag check is proved against the real pinned okfctl in every sandbox (see [[development#Testing#Live okfctl checks]]).
+
+Every okfctl walk passes `--no-ignore`, in the gate and in every command the instructions and skills write as code. okfctl's default walk skips directories such as `build/`, `dist/` and `vendor/` at any depth, while the spec excludes only dot-paths, so a topic directory of that name would silently drop out of the index and of every check. [[tests/test_kits.py#test_every_okfctl_walk_passes_no_ignore]] holds every kit to it.
+
+### Frontmatter guard
+
+[[kits/md2okf-pi/files/home/.pi/agent/skills/compile-okf/scripts/frontmatter-guard.py]] enforces what the spec floor leaves open: a string `type` on every page, titles, descriptions, tags, provenance and the update log.
+
+`okfctl validate` only warns about a page without `type`, because v0.3 §3.2 makes such a file a non-concept; in this wiki that page would quietly leave the index. [[kits/md2okf-pi/files/home/.pi/agent/skills/compile-okf/scripts/frontmatter-guard.py#core_kind]] resolves `type` as YAML 1.2's core schema does, so `null`, `~`, `false`, a number or nothing is a finding, while any string passes, quoted `"Null"` and unfamiliar types included. It looks through an anchor and honours a standard tag, so `&kind null` and `!!null null` are findings, as okfctl drops such a page from the index; an alias or a non-standard tag is a finding too. A non-reserved Markdown file without frontmatter is reported too, since a `README.md` there may be a page that lost it; the agent names such a file rather than editing it. Tests: [[tests/test_frontmatter_guard.py#test_a_page_without_a_string_type_is_a_finding]], [[tests/test_frontmatter_guard.py#test_any_string_type_passes]] and [[tests/test_frontmatter_guard.py#test_markdown_without_frontmatter_is_a_finding]].
+
+The guard keeps to the bundle boundary. Dot-paths are excluded relative to the bundle root, never by absolute path, because the workbench wiki itself lives under `~/.local/state`. A symlink that resolves outside the root is reported and never read, whether it is a page, a directory, the root index or the log. A directory the walk cannot list is a finding, never silently skipped. Tests: [[tests/test_frontmatter_guard.py#test_a_wiki_under_a_dot_directory_is_still_checked]], [[tests/test_frontmatter_guard.py#test_a_symlink_out_of_the_bundle_is_reported_and_not_read]] and [[tests/test_frontmatter_guard.py#test_a_directory_that_cannot_be_listed_is_a_finding]].
+
+The guard reads the frontmatter the way the driver reads the marker: the lines below a key belong to it, a continued scalar is folded into one value, and a sequence may start at its key's own indentation. A nested collection is read one level deep, which is where `generated.by` and `generated.at` live; anything deeper, such as an owner's extension list inside `generated`, is left opaque, because §4.1 requires keeping it. Tests: [[tests/test_frontmatter_guard.py#test_a_sequence_at_its_keys_indentation_is_a_list]] and [[tests/test_frontmatter_guard.py#test_an_extension_nested_in_generated_leaves_its_provenance_alone]].
+
+A comment between a flow collection's entries is dropped, as YAML allows. A comment that ends any other value still makes the line after it unreadable, as it is for YAML. The distinction matters for owner metadata, which the agent must keep as written, so valid YAML there has to pass. Tests: [[tests/test_frontmatter_guard.py#test_a_comment_between_flow_entries_passes]] and [[tests/test_frontmatter_guard.py#test_a_value_continued_past_a_comment_is_unreadable]].
+
+A repeated top-level key is a finding, since §4 forbids producers to write one. So is a line the guard cannot place as a key, a comment or part of the value above: the block is then not a YAML mapping it can read, and none of its values is checked further.
+
+[[kits/md2okf-pi/files/home/.pi/agent/skills/compile-okf/scripts/frontmatter-guard.py#check_root_index]] checks only that the root `index.md` declares the bundled spec's `okf_version`. The other root keys, a title, description, licence or extension keys, belong to the bundle's owner (§8.1), and md2okf neither writes nor removes them. The guard reads the marker by the same rule as the driver's adoption check (see [[workbench#Output adoption#Marker rule]]); one table of cases pins both.
+
+[[kits/md2okf-pi/files/home/.pi/agent/skills/compile-okf/scripts/frontmatter-guard.py#find_spec]] reads that version only from md2okf's own `SPEC.md`, never from a spec beside the wiki, so a copied bundle is checked against the same spec. On the host that is the spec beside `kits/`; in the sandbox, where the guard sits outside any kit tree, it is `$WORKSPACE_DIR/../SPEC.md`. sbx v2 called that variable `WORKDIR`, and a guard still reading it would find no spec and fail every compile gate.
+
+A spec that is missing, unreadable or without a `**Version X.Y**` line is exit 2, "could not run", because the gate counts exit 1 as findings. The spec is read before the wiki, so that holds even for a wiki with no index. [[tests/test_frontmatter_guard.py#test_the_guard_requires_the_version_the_driver_writes]] holds the guard to the version [[src/md2okf/resources.py#spec_version]] reads.
+
+### Creating the wiki and its indexes
+
+[[kits/md2okf-pi/files/home/.pi/agent/skills/compile-okf/scripts/init-okf.sh]] is the only way a wiki's root files are created. `okfctl bundle init` overwrites an existing `index.md` and `log.md`, so nothing else may call it.
+
+The script decides from what is on disk, ignoring dot-entries. A directory holding nothing else is initialised; one with an `index.md` is an existing bundle and is left alone; anything else, such as a lone `log.md` mid-run, is refused with exit 1 and nothing written, and the agent stops and reports. A bundle path that is a symlink is judged by the directory it points to. Tests: [[tests/test_init_okf.py]].
+
+Generated indexes keep okfctl's default subdirectory summaries (the concept count, types and shared tags after each folder link), because they show what a folder holds and are derived from the pages, so there is no prose to invent. The build is deterministic, which matters because the indexes are part of the hash the compile loop compares (see [[compile-loop#Convergence]]). The live sandbox suite proves it (see [[development#Testing#Live okfctl checks]]).
+
+An `index.md` that `okfctl index build` keeps because it holds prose okfctl does not write is never forced. `--overwrite-hand-written` acts on every such file in the bundle and erases authored paragraphs, so no unattended run passes it. The agent leaves the file byte-for-byte and names it, and `index check` keeps failing on it as the signal to the owner.

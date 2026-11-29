@@ -58,6 +58,7 @@ agent_checks() {
 	check_file "${HOME}/.pi/agent/models.json"
 	check_file "${HOME}/.pi/agent/skills/compile-okf/SKILL.md"
 	check_exec "${HOME}/.pi/agent/skills/compile-okf/scripts/check-okf.sh"
+	check_exec "${HOME}/.pi/agent/skills/compile-okf/scripts/init-okf.sh"
 	check_file "${HOME}/.pi/agent/skills/compile-okf/scripts/frontmatter-guard.py"
 	check_file "${HOME}/.pi/agent/skills/inspect-md/SKILL.md"
 	check_file "${HOME}/.pi/agent/skills/inspect-okf/SKILL.md"

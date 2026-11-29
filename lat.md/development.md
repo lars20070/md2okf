@@ -27,6 +27,8 @@ The review steps:
 
 The second check matters because `lat check` validates the back-references that exist but does not require any. A deleted `# @lat:` comment leaves `lat check` green, and only `lat refs` shows it is gone.
 
+The only forward-looking pages are in [[upstream]], one per open upstream issue md2okf depends on. A page leaves in the change that resolves its issue here, and that change updates the sections describing the new behaviour.
+
 The kits carry no back-references, because any kit edit changes the sandbox fingerprint and the shared shim hook must stay byte-identical. Option lists, credential setup and release commands stay in the user and contributor docs, and this graph links to them rather than copying them.
 
 ## Testing
@@ -34,11 +36,21 @@ The kits carry no back-references, because any kit edit changes the sandbox fing
 Every pytest suite runs offline, and each project has its own. A shell suite and the kit build cover what pytest cannot reach.
 
 - **Driver suite** (`make test-md2okf`, [[tests]]): [[tests/conftest.py]] replaces the one sbx seam with a fake, so every module above it is exercised without a sandbox (see [[sandbox#The sbx seam]]).
-- **Kit contract**: [[tests/test_kits.py]] holds every kit to the shared authoring contract (see [[lat.md/kits#Shared contract]]).
+- **Kit contract**: [[tests/test_kits.py]] holds every kit to the shared authoring contract, the pins and `--no-ignore` on every okfctl walk (see [[lat.md/kits#Shared contract]]).
+- **Gate scripts**: [[tests/test_frontmatter_guard.py]] and [[tests/test_init_okf.py]] run the kits' guard and init script as subprocesses, offline: the init tests put a stub `okfctl` on PATH, and the guard needs none. [[tests/okf_marker_cases.py]] holds the root-marker cases the guard and the driver's adoption check share (see [[workbench#Output adoption#Marker rule]]).
 - **Package**: [[tests/test_package.py]] inspects the built wheel for the bundled kits, spec, sbx pin and CLI sources, and for the absence of virtual environments and caches. `make dist` builds the wheel from the sdist and runs it outside the checkout, so a file the sdist drops fails there rather than after a release.
-- **Live sandbox** (`make test-sandbox`, host only): [[tests/test-sandbox.sh]] asks the driver for each agent's sandbox, runs that agent's guest script inside it, then checks from the host what only the host can see. That includes what the driver relies on under a plain `sbx exec`: the wiki root as working directory and as `WORKSPACE_DIR`, through which the `compile-okf` gate finds `../SPEC.md`.
+- **Live sandbox** (`make test-sandbox`, host only): [[tests/test-sandbox.sh]] asks the driver for each agent's sandbox, runs that agent's guest script inside it, then checks from the host what only the host can see. That includes what the driver relies on under a plain `sbx exec`: the wiki root as working directory and as `WORKSPACE_DIR`, through which the `compile-okf` gate finds `../SPEC.md`. The guest suite also runs the real pinned okfctl against the gate's contract (see [[development#Testing#Live okfctl checks]]).
 - **Kit build** (`make validate`): [[scripts/validate-spec.sh]] builds every kit with `docker buildx` and checks the artifact with kit-tck, because `sbx kit validate` cannot read a schema v3 source kit. It also fails a kit directory not named `md2okf-<agent>` unless it holds only host clutter, and a mixin that ships an entry owned by anyone but root and the agent. It sees each kit alone; composition shows only in the live sandbox suite.
 - **CLIs and web2md** (`make test-clis`, `make test-web2md`): one suite per project, run with that project's own config.
+
+### Live okfctl checks
+
+The offline suites cannot run okfctl, so [[tests/test-sandbox-guest-common.sh]] checks what the gate relies on in every kit's sandbox, in scratch bundles that never touch the wiki.
+
+- **The pin**: `okfctl version` reports the version the recipes pin.
+- **Index fixture**: nested topics, one named `build/`, built twice with `--no-ignore`. Every page must be listed, both builds must write the same bytes, and `index check` must pass. No label text is asserted, since the summary format is okfctl's.
+- **Gate contract**: one bundle per metadata, footnote and tag lint check, each otherwise clean, so the gate's exit status is that check's alone. A blocking check must print `BLOCK <id>:` and exit 1, an advisory one `advise <id>:` and exit 0 (see [[lat.md/kits#Skills#The gate]]).
+- **A page okfctl drops**: a page whose `type` is an anchored null must be missing from okfctl's index and fail the gate on the guard's `type` finding. The first half proves the failure mode is real; if a later okfctl indexes the page, the check says the guard's rule needs another look.
 
 ## Packaging
 

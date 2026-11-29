@@ -6,6 +6,113 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to
 [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.5.0] - 2026-11-29
+
+### Added
+
+- **For contributors: `lat.md/upstream/` tracks the open upstream issues md2okf
+  works around**, one page each. A page records what the issue breaks here,
+  the workaround in place and the checklist for removing it once a fix ships,
+  and leaves in the change that adopts that fix. The first is
+  [docker/sbx-releases#878](https://github.com/docker/sbx-releases/issues/878).
+  These are the graph's only forward-looking pages. A `lat-md-upstream` skill
+  for Claude Code describes how to add, review and retire them. Nothing
+  changes for users of `md2okf`: the wheel does not carry the graph.
+
+### Changed
+
+- **md2okf now writes OKF v0.3 bundles, and refuses an output directory of any
+  other OKF version.** A wiki whose root `index.md` declares
+  `okf_version: "0.2"`, as every wiki md2okf 0.4.1 and earlier wrote, is
+  refused with exit 2 before anything is copied or started, so it is left
+  exactly as it was. The message names the version it found. md2okf does not
+  convert an older wiki; if you still have its Markdown sources, compile them
+  into a new directory and keep the old wiki. `--dry-run` refuses the same way.
+- **The bundled `SPEC.md` is OKF v0.3**, from its new home,
+  [open-knowledge-format/open-knowledge-format](https://github.com/open-knowledge-format/open-knowledge-format)
+  (revision `527e81a`). The v0.2 repository under GoogleCloudPlatform is
+  deprecated upstream.
+- **Curated root metadata survives later runs.** The root `index.md` may now
+  carry a `title`, a `description`, a `license` and keys of your own beside
+  `okf_version` (OKF §8.1). md2okf adopts such a wiki, the agent never edits
+  that frontmatter, and the indexes it regenerates keep it. Previously md2okf
+  refused such a directory, and the gate failed on any key but `okf_version`.
+- **The kits ship okfctl 0.12.1**, up from 0.4.0, with a revised gate:
+  - the four new metadata checks, `source-missing-resource`, `timestamp-form`,
+    `verified-event` and `superseded-by`, block a run, while
+    `footnote-definition`, `footnote-ref-repeat` and `tag-hygiene` are printed
+    as advice;
+  - every okfctl walk passes `--no-ignore`, so a topic directory named, say,
+    `build/` or `dist/` is indexed and checked like any other;
+  - the frontmatter guard now requires a string `type` on every page, which
+    okfctl 0.12.1 only warns about, and reports duplicate top-level keys,
+    symlinks that lead out of the wiki and directories it cannot read; it
+    skips dot-paths, which are not part of the bundle;
+  - an `index.md` holding your own prose is kept and reported, never
+    overwritten.
+- **A new wiki's root files come from `okfctl bundle init`**, through a new
+  `init-okf.sh` beside the gate, which runs it only on an empty directory.
+  Generated indexes now end each folder link with okfctl's summary of what the
+  folder holds, e.g. `(3 concepts · Chapter)`.
+- **A run must leave a concept, and can no longer wipe one out.** The "still
+  empty" verdict counts concepts, pages whose frontmatter sets a `type`, not
+  any Markdown file, so a run that leaves only `index.md`, `log.md` or a
+  `README.md` fails, whether it created the wiki or extended it. Once the
+  output directory holds a concept, a turn that leaves none fails before it
+  is copied out, so the output keeps its last good state. The check looks
+  only at regular files, so a FIFO the agent leaves behind cannot hang it.
+
+### Fixed
+
+- **Claude Code and Codex compile turns receive the OKF authoring contract
+  again.** sbx 0.54.0 writes a mixin kit's instructions to a separate file
+  behind a "read only when relevant" pointer instead of `CLAUDE.md` or
+  `AGENTS.md`
+  ([docker/sbx-releases#878](https://github.com/docker/sbx-releases/issues/878)),
+  so those agents compiled without them. Until a fixed sbx ships, md2okf
+  passes the kit's instructions on every compile turn: to Claude Code as
+  `--append-system-prompt`, to Codex as `-c developer_instructions=`. No
+  sandbox is rebuilt. `--dry-run` shows the injected text as a length
+  placeholder. Pi is unaffected.
+- **A Codex sandbox with a ChatGPT login is no longer refused as "not logged
+  in".** The codex workload now routes OAuth through sbx's own model provider,
+  so `codex login status` reports no login although Codex works. md2okf now
+  accepts the sentinel the workload writes when an `openai` secret is bound
+  (`"OPENAI_API_KEY": "proxy-managed"` in `~/.codex/auth.json`), and still
+  accepts a real `codex login status` login.
+- **`make test-sandbox` reports the Claude Code and Codex profile checks as
+  `known`, not `BROKEN`, while sbx #878 is open.** Those checks read
+  `CLAUDE.md` and `AGENTS.md`, which sbx still leaves without the contract.
+  They still run, and print a `NOTE` once they pass again, which signals
+  that the sbx fix has landed.
+- **md2okf and its gate read the root `okf_version` the same way, and as
+  YAML does.** An inline comment is no longer part of the value, a
+  frontmatter block ends only at a line that is exactly `---` (the driver
+  used to stop at an indented one), a key nested under another key no longer
+  counts as the marker, and a value continued on the next line is read
+  whole, so `0.3` continued by `beta` is refused as `"0.3 beta"`. A repeated
+  top-level key of any name, a marker the readers cannot determine, or a line
+  that belongs nowhere is refused rather than read. One table of cases holds
+  both readers to this rule.
+- **The gate reads page frontmatter as YAML does.** A list may start at its
+  key's own indentation (`tags:` then `- coffee`), an owner's list nested
+  inside `generated` no longer hides the provenance, a `type` behind an
+  anchor or a tag, such as `&kind null`, is judged by what YAML makes of it,
+  and a comment between the entries of a list or mapping written over several
+  lines, such as `[one, # note` then `two]`, no longer fails the page.
+- **The instructions expand OKF as the Open Knowledge Format**, not the Open
+  Knowledge Foundation.
+
+### Upgrading
+
+- **A wiki written by md2okf 0.4.1 or earlier cannot be continued.** Point
+  `-o` at a new directory and compile the Markdown sources again; the old
+  wiki is left untouched.
+- Each agent's owned sandbox rebuilds on its next use, because its kit
+  changed. Transcripts and secrets carry over.
+- `make check-okf` on the host needs okfctl 0.12.1; `okfctl version` says
+  which you have, and `brew upgrade okfctl` updates it.
+
 ## [0.4.1] - 2026-11-26
 
 ### Changed

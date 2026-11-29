@@ -110,10 +110,14 @@ def _resolve_inputs(
         documents = compile_mod.resolve_documents(args.paths)
 
         output_dir = Path(args.output)
-        if not workbench.is_adoptable_output(output_dir):
-            raise compile_mod.UsageError(
-                f"-o {output_dir} is not empty and is not a recognised OKF bundle root; refusing to adopt it"
-            )
+        version = resources.spec_version()
+        # Build one argv now, so a bundled resource it needs -- today the kit
+        # instructions of the sbx-releases#878 workaround -- fails here, with
+        # exit 2, before any sandbox or workbench work.
+        agent.compile_args("")
+        adoption = workbench.is_adoptable_output(output_dir, version)
+        if not adoption.adoptable:
+            raise compile_mod.UsageError(_adoption_refusal(output_dir, version, adoption))
 
         wb = workbench.Workbench.default(agent.name)
         overlap_paths = [Path(raw) for raw in args.paths if raw != "-"]
@@ -123,6 +127,28 @@ def _resolve_inputs(
         print(f"md2okf: {exc}", file=sys.stderr)
         return 2
     return documents, output_dir, wb
+
+
+def _adoption_refusal(output_dir: Path, version: str, adoption: workbench.Adoption) -> str:
+    """Why -o DIR was refused, naming what its root index.md declares."""
+    declared = adoption.declared
+    if len(declared) > 1:
+        values = ", ".join("an unreadable value" if value is None else f'"{value}"' for value in declared)
+        return f"-o {output_dir} declares okf_version more than once ({values}); refusing to adopt it"
+    if adoption.duplicates:
+        keys = ", ".join(f'"{key}"' for key in adoption.duplicates)
+        return f"-o {output_dir}'s index.md writes the top-level key {keys} more than once; refusing to adopt it"
+    if declared == (None,):
+        return (
+            f"-o {output_dir} declares an okf_version md2okf cannot read (a nested or block value); "
+            "refusing to adopt it"
+        )
+    if declared:
+        return (
+            f'-o {output_dir} declares okf_version "{declared[0]}"; '
+            f"md2okf writes OKF {version} only; refusing to adopt it"
+        )
+    return f"-o {output_dir} is not empty and is not a recognised OKF bundle root; refusing to adopt it"
 
 
 # @lat: [[cli#Dry run]]
@@ -171,10 +197,12 @@ def _format_sbx_exec_agent(agent: agents.Agent, wb: workbench.Workbench, doc: co
 
     Later Ralph loop iterations append the continuation prompt; --dry-run
     shows only the first, since how many would actually run is exactly
-    what compiling determines.
+    what compiling determines. The kit instructions the sbx-releases#878
+    workaround injects are shown as a length placeholder, not in full.
     """
     prompt = agent.compile_prompt(wb.work_md / doc.basename)
-    return f"sbx exec {workbench.sandbox_name(agent.name)} -- {shlex.join(agent.compile_args(prompt))}"
+    argv = agents.abbreviate(agent.compile_args(prompt))
+    return f"sbx exec {workbench.sandbox_name(agent.name)} -- {shlex.join(argv)}"
 
 
 def _ensure_sandbox(
@@ -298,16 +326,9 @@ def _run(
         return failure
 
     try:
-        clis_dir = resources.clis_dir()
-    except resources.ResourcesError as exc:
-        print(f"md2okf: {exc}", file=sys.stderr)
-        return 2
-
-    try:
         workbench.restage(
             wb,
             inputs=compile_mod.stage_items(documents),
-            clis_dir=clis_dir,
             output_dir=output_dir,
         )
     except workbench.WorkbenchError as exc:

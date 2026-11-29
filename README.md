@@ -10,7 +10,7 @@ Point `md2okf` at a Markdown file or folder and a coding agent writes a wiki int
 directory: a page per topic, an index in every directory, links between them,
 and a log of what each run changed. OKF,
 the [Open Knowledge
-Format](https://github.com/GoogleCloudPlatform/open-knowledge-format) by Google,
+Format](https://github.com/open-knowledge-format/open-knowledge-format) by Google,
 is a tree of Markdown files with YAML frontmatter and nothing else — no schema
 registry, no server, nothing to install. The agent takes one source document per
 run and folds it into the wiki already on disk, so documents accumulate rather

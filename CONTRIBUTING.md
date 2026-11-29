@@ -41,7 +41,8 @@ markdownlint needs `brew install markdownlint-cli2`; yamllint and ruff run via
 needs a separate install. The lat hooks for Claude Code and Codex and the `lat`
 MCP server are different: they call a bare `lat`, so install it once with
 `npm install -g lat.md@0.13.11` if you use them.
-`make check-okf` needs `okfctl`: `brew install cwest/tap/okfctl`.
+`make check-okf` needs `okfctl` 0.12.1: `brew install cwest/tap/okfctl`, or the
+release binary when Homebrew offers another version (see "Checking the wiki").
 
 CI (`.github/workflows/ci.yml`) runs six jobs on every pull request: `lint`,
 `test-web2md`, `test-clis`, `test-md2okf`, `build-package` and `validate-kit`.
@@ -305,21 +306,32 @@ directory; `test_kits.py` in it checks every kit's instructions statically.
 
 [okfctl](https://github.com/cwest/okfctl) checks the wiki against the spec and
 against its own curation health, and it owns the reserved `index.md` files: the
-agent runs `okfctl index build` rather than writing link lists by hand.
+agent runs `okfctl index build --no-ignore` rather than writing link lists by
+hand. The agent creates a new wiki's root files with the gate's `init-okf.sh`,
+which runs `okfctl bundle init` only on an empty directory, because `bundle
+init` overwrites an existing `index.md` and `log.md`.
 
 The gate is `kits/md2okf-pi/files/home/.pi/agent/skills/compile-okf/scripts/check-okf.sh`,
 one script with two call sites — the agent runs it before it finishes, and
 `make check-okf` runs the same file on the host. It combines five checks:
-`okfctl validate` for the spec floor, a `frontmatter-guard.py` for the
-conventions the floor deliberately leaves open (title, description, tags,
-`generated` provenance, the `okf_version` marker, the log's date headings),
-`okfctl lint` for curation defects, `okfctl analyze` for links that resolve to
-nothing, and `okfctl index check` for a stale or hand-edited index.
+`okfctl validate` for the spec floor (frontmatter parses, and the reserved
+files follow the spec), a `frontmatter-guard.py` for the conventions the floor
+deliberately leaves open (a string `type` on every page, title, description,
+tags, `generated` provenance, the `okf_version` marker, the log's date
+headings), `okfctl lint` for curation defects, `okfctl analyze` for links that
+resolve to nothing, and `okfctl index check` for a stale or hand-edited index.
+Every okfctl walk passes `--no-ignore`: okfctl's default skips directories
+such as `build/` and `dist/`, which the spec counts as part of the bundle.
 
 Lint findings split two ways. `broken-link`, `orphan`, `type-hygiene`,
-`status-lifecycle` and `spec-version` block the run — each has one correct fix.
-`missing-xref` and `coverage-gap` are printed as advice, because they are
-judgment calls and the gate runs unattended inside the compile loop.
+`status-lifecycle`, `spec-version`, `source-missing-resource`,
+`timestamp-form`, `verified-event` and `superseded-by` block the run — each has
+one correct fix. `missing-xref`, `coverage-gap`, `tag-hygiene`,
+`footnote-definition` and `footnote-ref-repeat` are printed as advice, because
+they are judgment calls and the gate runs unattended inside the compile loop.
+The blocking list, `BLOCKING_CHECKS` in `check-okf.sh`, is an allowlist: a
+check a new okfctl release adds only advises until you have reviewed it and
+added it there, and to the `curate-okf` skill's table.
 
 The guard reads the expected `okf_version` from md2okf's own `SPEC.md`, never
 from a spec beside the bundle it checks. On the host the script sits in the kit
@@ -331,9 +343,13 @@ else is searched, and a missing spec exits `2`. There is no override, so a
 bundle copied elsewhere to try something out is checked in place, against the
 same spec.
 
-The sandbox installs okfctl at a pinned version; on the host it comes from
-Homebrew, so the two can drift — `okfctl version` says which. The check sits
-outside `make lint` and outside CI because `okf/` is generated.
+The sandbox installs okfctl 0.12.1, pinned by digest in each kit's recipe, and
+the gate is written against that release; it does not check the version
+itself. On the host, `okfctl version` must report 0.12.1 too. If Homebrew
+offers another release, install the 0.12.1 binary from its
+[GitHub release](https://github.com/cwest/okfctl/releases/tag/v0.12.1)
+instead. The check sits outside `make lint` and outside CI because `okf/` is
+generated.
 
 ## Releasing
 
