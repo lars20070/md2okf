@@ -7,7 +7,7 @@
 Compile Markdown documents into an OKF knowledge base with a coding agent.
 
 Point `md2okf` at a Markdown file or folder and a coding agent writes a wiki into the output
-directory: a page per topic, an index in every directory, links between them,
+directory: one page per topic, an index in every directory, links between them,
 and a log of what each run changed. OKF,
 the [Open Knowledge
 Format](https://github.com/open-knowledge-format/open-knowledge-format) by Google,
@@ -155,7 +155,7 @@ brew install docker/tap/sbx
 sbx login
 ```
 
-[Linux (Debian, Ubuntu and other apt-based systems):](https://docs.docker.com/ai/sandboxes/install/#linux)
+[Linux:](https://docs.docker.com/ai/sandboxes/install/#linux)
 
 ```bash
 curl -fsSL https://get.docker.com | sudo REPO_ONLY=1 sh
