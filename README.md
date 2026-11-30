@@ -34,7 +34,7 @@ flowchart LR
     direction TB
     SPEC@{ shape: doc, label: "okf spec<br>SPEC.md"}
     MD@{ shape: docs, label: "source documents<br>md/*.md"}
-    STATE["session traces<br/>~/.local/state/md2okf/*/sessions"]
+    STATE["workbench<br/>~/.local/state/md2okf/*/{work,sessions}"]
     DRV["host driver<br>md2okf -o okf/ md/"]
     KIT["kits/md2okf-*/md2okf-*.yaml<br/>kits/md2okf-*/files/"]
   end
@@ -92,8 +92,9 @@ document at a time. Inside, the coding agent (red) runs the
 `/compile-okf` skill: it reads the source documents and `SPEC.md` (blue) and writes the wiki into `okf/` (blue), the
 only content it may change. Skills and the linter (teal) support it — four of
 them survey the source markdown and wiki, `/curate-okf` maintains its nodes and
-indexes, and the agent is instructed to pass the linter before it finishes. Session
-state (blue) is mounted from the host, so transcripts outlive the sandbox.
+indexes, and the agent is instructed to pass the linter before it finishes. The
+host workbench (blue) is mounted into the VM: `work/` holds each run's inputs
+and wiki, `sessions/` the agent's transcripts.
 Model calls leave the VM only through the sbx credential proxy (teal), which
 injects the API key. Pi's models go through
 OpenRouter pinned to DeepInfra with fallbacks off.*
