@@ -6,6 +6,35 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to
 [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.5.1] - 2026-11-30
+
+### Changed
+
+- **The README's Quickstart introduces each command before showing it.** A
+  short lead-in now sits above every code block, and details such as what
+  `-v` does or where to find the sign-in steps follow it. The overview diagram
+  names the whole workbench, `~/.local/state/md2okf/*/{work,sessions}`, rather
+  than only `sessions/`, and its caption says what each folder holds. Mermaid's
+  `wrappingWidth` is raised, so each host-side label keeps the two lines its
+  `<br>` sets. The README is also the PyPI project page.
+- **For contributors: `lat.md/upstream/` tracks a second issue,
+  [docker/sbx-releases#924](https://github.com/docker/sbx-releases/issues/924).**
+  sbx 0.54.0's `sbx kit validate --offline` and `sbx kit inspect --offline`
+  reject a v3 source kit, which is why `make validate` builds the kits with
+  Buildx and checks them with a pinned kit-tck. `scripts/validate-spec.sh`
+  now points at the page's rollback steps.
+- **For contributors: every `lat.md/upstream/` page follows one template**,
+  shipped with the `lat-md-upstream` skill as `assets/page-template.md`: Status,
+  Impact, then the optional Workaround, Disabled tests and Upstream sections.
+  The sbx-releases#878 page is rewritten to it, and the comments in the driver
+  and the sandbox tests that point at it now name its "Rollback" and
+  "Disabled tests" sections.
+- CodeRabbit's review instructions limit the OKF frontmatter rules to the
+  generated wiki under `okf/`, so it no longer asks for frontmatter in
+  `lat.md/` or the skills.
+
+Nothing changes in how `md2okf` compiles, and no sandbox is rebuilt.
+
 ## [0.5.0] - 2026-11-29
 
 ### Added

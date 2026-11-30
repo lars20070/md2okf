@@ -24,7 +24,7 @@
 #                       While docker/sbx-releases#878 is open, the profile
 #                       checks (AGENT_INSTRUCTIONS carries the kit contract)
 #                       report `known` instead of BROKEN. Remove with the
-#                       workaround: see lat.md/upstream/sbx-releases-878.md, section "Switched-off profile checks".
+#                       workaround: see lat.md/upstream/sbx-releases-878.md, section "Disabled tests".
 #
 # POSIX sh, not bash: the guest shell is `sh`, so the `#!/bin/sh` shebang above
 # is what makes shellcheck reject a bashism here rather than leaving it to fail
@@ -47,7 +47,7 @@ known() { echo "known $*"; }
 profile_ok() {
 	ok "$*"
 	if [ -n "${AGENT_PROFILE_ISSUE:-}" ]; then
-		echo "NOTE: this profile check passes again, so ${AGENT_PROFILE_ISSUE} may be fixed: follow the revert checklist in lat.md/upstream/sbx-releases-878.md"
+		echo "NOTE: this profile check passes again, so ${AGENT_PROFILE_ISSUE} may be fixed: follow the Rollback section in lat.md/upstream/sbx-releases-878.md"
 	fi
 }
 profile_broken() {
@@ -333,7 +333,7 @@ rm -rf "${bundle}"
 # Provenance: pages must be signed by the agent that wrote them.
 check_file "${AGENT_INSTRUCTIONS}"
 # Profile check: switched off for Claude Code and Codex while
-# docker/sbx-releases#878 is open (lat.md/upstream/sbx-releases-878.md, section "Switched-off profile checks").
+# docker/sbx-releases#878 is open (lat.md/upstream/sbx-releases-878.md, section "Disabled tests").
 if grep -q "generated: { by: ${AGENT_NAME}/" "${AGENT_INSTRUCTIONS}" 2>/dev/null; then
 	profile_ok "the instructions sign pages as ${AGENT_NAME}/"
 else

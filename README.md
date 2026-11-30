@@ -7,7 +7,7 @@
 Compile Markdown documents into an OKF knowledge base with a coding agent.
 
 Point `md2okf` at a Markdown file or folder and a coding agent writes a wiki into the output
-directory: a page per topic, an index in every directory, links between them,
+directory: one page per topic, an index in every directory, links between them,
 and a log of what each run changed. OKF,
 the [Open Knowledge
 Format](https://github.com/open-knowledge-format/open-knowledge-format) by Google,
@@ -27,13 +27,14 @@ config:
   flowchart:
     nodeSpacing: 35
     rankSpacing: 45
+    wrappingWidth: 300
 ---
 flowchart LR
   subgraph IN[" "]
     direction TB
     SPEC@{ shape: doc, label: "okf spec<br>SPEC.md"}
     MD@{ shape: docs, label: "source documents<br>md/*.md"}
-    STATE["session traces<br/>~/.local/state/md2okf/*/sessions"]
+    STATE["workbench<br/>~/.local/state/md2okf/*/{work,sessions}"]
     DRV["host driver<br>md2okf -o okf/ md/"]
     KIT["kits/md2okf-*/md2okf-*.yaml<br/>kits/md2okf-*/files/"]
   end
@@ -87,17 +88,16 @@ flowchart LR
 <!-- cspell:enable -->
 
 <br>*Host tooling (amber) builds the microVM from the kit and drives it one source
-document at a time, with one `sbx exec` per agent turn: it repeats the turn,
-up to `-n` times (default 10), until the wiki stops changing. Inside, the coding agent (red) runs the
+document at a time. Inside, the coding agent (red) runs the
 `/compile-okf` skill: it reads the source documents and `SPEC.md` (blue) and writes the wiki into `okf/` (blue), the
 only content it may change. Skills and the linter (teal) support it — four of
-them survey the source markdown and wiki, `/curate-okf` maintains its nodes and
-indexes, and the agent is instructed to pass the linter before it finishes. Session
-state (blue) is mounted from the host, so transcripts outlive the sandbox.
+them survey the source Markdown and wiki, `/curate-okf` maintains its nodes and
+indexes, and the agent is instructed to pass the linter before it finishes. The
+host workbench (blue) is mounted into the VM: `work/` holds each run's inputs
+and wiki, `sessions/` the agent's transcripts.
 Model calls leave the VM only through the sbx credential proxy (teal), which
-injects the API key. Pi's default model, `deepseek/deepseek-v4-pro`, goes through
-OpenRouter pinned to DeepInfra with fallbacks off; other providers (gray) need a
-[kit edit](https://github.com/lars20070/md2okf/blob/master/docs/configuration.md#models-and-providers).*
+injects the API key. Pi's models go through
+OpenRouter pinned to DeepInfra with fallbacks off.*
 
 ## Contents
 
@@ -109,7 +109,9 @@ OpenRouter pinned to DeepInfra with fallbacks off; other providers (gray) need a
 
 ## Quickstart
 
-`md2okf` needs [`sbx`](#install-sbx), which runs the sandbox, and [`uv`](https://docs.astral.sh/uv/getting-started/installation), which installs the tool. Pi, the default agent, also needs an [OpenRouter API key](#set-up-the-openrouter-key).
+`md2okf` requires two dependencies: [`sbx`](#install-sbx) runs the sandbox, and [`uv`](https://docs.astral.sh/uv/getting-started/installation) installs the CLI tool. The default agent, Pi, also needs an [OpenRouter API key](#set-up-the-openrouter-key).
+
+Install the tool from [PyPI](https://pypi.org/project/md2okf/), then point it at a Markdown file or a folder to compile an OKF wiki:
 
 ```bash
 uv tool install md2okf       # Install from PyPI
@@ -119,28 +121,32 @@ md2okf -v my-document.md     # The wiki lands in ./okf
 md2okf -v md/ -o okf/
 ```
 
-`uv` installs the tool from [PyPI](https://pypi.org/project/md2okf/), so there is no need to clone the repository. Point `md2okf` at a single Markdown file or a folder of Markdown files, and it compiles them into an OKF wiki. The first run builds the sandbox; later runs reuse it. `-v` turns on verbose mode, which also shows the agent's tool calls and messages. Leave it out for a quieter run that prints only progress.
+There is no need to clone the repository. The first run builds the sandbox; later runs reuse it. The `-v` flag turns on verbose mode, which also shows the agent's tool calls and messages. Leave it out for a quieter run that prints only progress.
+
+Alternatively, skip the installation and run the tool directly with `uvx`:
 
 ```bash
 uvx md2okf -v my-document.md
 uvx md2okf -v md/ -o okf/
 ```
 
-Alternatively, skip the installation and run the tool directly with `uvx`.
+Pi is the default agent. To compile with Claude Code or Codex instead, set `MD2OKF_AGENT`:
 
 ```bash
 MD2OKF_AGENT=claude md2okf -v md/ -o okf/     # Claude Code
 MD2OKF_AGENT=codex md2okf -v md/ -o okf/      # Codex
 ```
 
-Pi is the default agent. To compile with Claude Code or Codex instead, set `MD2OKF_AGENT`; each agent needs its own credential first. See [Choosing an agent](https://github.com/lars20070/md2okf/blob/master/docs/configuration.md#choosing-an-agent) for the sign-in steps.
+Each agent needs its own credential first. See [Choosing an agent](https://github.com/lars20070/md2okf/blob/master/docs/configuration.md#choosing-an-agent) for the sign-in steps.
+
+To inspect the sandbox, open a shell inside it at the wiki root. To fine-tune the wiki, open an interactive session with the agent:
 
 ```bash
 md2okf --shell               # Interactive shell at the wiki root
 md2okf --agent               # Interactive agent session
 ```
 
-The first flag opens a shell inside the sandbox, at the wiki root; the second opens an interactive session with the agent. Both are for inspecting the sandbox. Changes made in either session stay in the sandbox's working copy: they are not copied to `okf/`, and the next compile replaces them.
+Changes made in either session stay in the sandbox's working copy: they are not copied to `okf/`, and the next compile replaces them.
 
 ## Install sbx
 
@@ -155,7 +161,7 @@ brew install docker/tap/sbx
 sbx login
 ```
 
-[Linux (Debian, Ubuntu and other apt-based systems):](https://docs.docker.com/ai/sandboxes/install/#linux)
+[Linux:](https://docs.docker.com/ai/sandboxes/install/#linux)
 
 ```bash
 curl -fsSL https://get.docker.com | sudo REPO_ONLY=1 sh
@@ -179,7 +185,7 @@ If the key already lives in a secret manager or an environment variable, pipe
 it in instead: `echo "$OPENROUTER_API_KEY" | sbx secret set openrouter`.
 
 The secret is global, so it reaches `md2okf-pi`, the sandbox Pi runs in; each
-agent gets its own, called `md2okf-<agent>`. `md2okf` reads the key only through
+agent gets its own sandbox, called `md2okf-<agent>`. `md2okf` reads the key only through
 `sbx`, never from your shell environment. `sbx` hands a credential to a sandbox
 only when it creates it, so if `md2okf-pi` already exists from an earlier run,
 remove it and the next run rebuilds it with the key:

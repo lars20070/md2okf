@@ -35,6 +35,7 @@
     "earendil",
     "passwordless",
     "sandboxed",
+    "sandboxd",
     "shellcheck",
     "nullglob",
     "nolog",

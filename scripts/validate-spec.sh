@@ -8,7 +8,9 @@
 # read one ("has no kit builder configured"). The kit frontend named in each
 # descriptor's `# syntax=` line validates the descriptor before it builds
 # anything, then kit-tck judges what actually came out: annotations, layers,
-# staged sources, image config and overlay ownership.
+# staged sources, image config and overlay ownership. Workaround for
+# docker/sbx-releases#924: lat.md/upstream/sbx-releases-924.md, section
+# "Rollback", says what changes once `sbx kit validate --offline` reads a v3 kit.
 #
 # What it cannot see: composition. Each kit is checked alone, so a clash
 # between a mixin and the workload it lands on -- a file, a credential, a

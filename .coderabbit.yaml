@@ -119,7 +119,10 @@ reviews:
         Review documentation against the rest of the diff rather than for prose
         style: flag commands, paths, options, and examples that this change has
         made wrong or stale, and instructions that contradict each other. Do
-        not raise wording, grammar, or line-length nitpicks.
+        not raise wording, grammar, or line-length nitpicks. OKF frontmatter
+        rules (a non-empty `type` on every non-reserved .md file) apply only to
+        the generated wiki under okf/, which is not reviewed; do not require
+        frontmatter in lat.md/, .claude/skills/ or any other Markdown here.
     - path: "**/*.py"
       instructions: |
         Review Python code for:
