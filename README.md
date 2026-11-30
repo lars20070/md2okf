@@ -109,7 +109,9 @@ OpenRouter pinned to DeepInfra with fallbacks off.*
 
 ## Quickstart
 
-`md2okf` needs [`sbx`](#install-sbx), which runs the sandbox, and [`uv`](https://docs.astral.sh/uv/getting-started/installation), which installs the tool. Pi, the default agent, also needs an [OpenRouter API key](#set-up-the-openrouter-key).
+`md2okf` requires two dependencies: [`sbx`](#install-sbx) runs the sandbox, and [`uv`](https://docs.astral.sh/uv/getting-started/installation) installs the CLI tool. The default agent Pi also needs an [OpenRouter API key](#set-up-the-openrouter-key).
+
+Install the tool from [PyPI](https://pypi.org/project/md2okf/), then point it at a Markdown file or a folder to compile an OKF wiki:
 
 ```bash
 uv tool install md2okf       # Install from PyPI
@@ -119,28 +121,32 @@ md2okf -v my-document.md     # The wiki lands in ./okf
 md2okf -v md/ -o okf/
 ```
 
-`uv` installs the tool from [PyPI](https://pypi.org/project/md2okf/), so there is no need to clone the repository. Point `md2okf` at a single Markdown file or a folder of Markdown files, and it compiles them into an OKF wiki. The first run builds the sandbox; later runs reuse it. `-v` turns on verbose mode, which also shows the agent's tool calls and messages. Leave it out for a quieter run that prints only progress.
+There is no need to clone the repository. The first run builds the sandbox; later runs reuse it. The argument `-v` turns on verbose mode, which also shows the agent's tool calls and messages. Leave it out for a quieter run that prints only progress.
+
+Alternatively, skip the installation and run the tool directly with `uvx`:
 
 ```bash
 uvx md2okf -v my-document.md
 uvx md2okf -v md/ -o okf/
 ```
 
-Alternatively, skip the installation and run the tool directly with `uvx`.
+Pi is the default agent. To compile with Claude Code or Codex instead, set `MD2OKF_AGENT`:
 
 ```bash
 MD2OKF_AGENT=claude md2okf -v md/ -o okf/     # Claude Code
 MD2OKF_AGENT=codex md2okf -v md/ -o okf/      # Codex
 ```
 
-Pi is the default agent. To compile with Claude Code or Codex instead, set `MD2OKF_AGENT`; each agent needs its own credential first. See [Choosing an agent](https://github.com/lars20070/md2okf/blob/master/docs/configuration.md#choosing-an-agent) for the sign-in steps.
+Each agent needs its own credential first. See [Choosing an agent](https://github.com/lars20070/md2okf/blob/master/docs/configuration.md#choosing-an-agent) for the sign-in steps.
+
+To inspect the sandbox, open a shell inside it at the wiki root. To fine-tune the wiki, open an interactive session with the agent.
 
 ```bash
 md2okf --shell               # Interactive shell at the wiki root
 md2okf --agent               # Interactive agent session
 ```
 
-The first flag opens a shell inside the sandbox, at the wiki root; the second opens an interactive session with the agent. Both are for inspecting the sandbox. Changes made in either session stay in the sandbox's working copy: they are not copied to `okf/`, and the next compile replaces them.
+Changes made in either session stay in the sandbox's working copy: they are not copied to `okf/`, and the next compile replaces them.
 
 ## Install sbx
 
