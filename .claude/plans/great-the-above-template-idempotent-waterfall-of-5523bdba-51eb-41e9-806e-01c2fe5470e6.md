@@ -15,15 +15,50 @@ User decisions:
 
 ## 1. New file `.claude/skills/lat-md-upstream/assets/page-template.md`
 
-The agreed skeleton, with `{{…}}` placeholders.
-- **Placeholders as instructions.** Each placeholder doubles as the instruction for its section.
-- **Optional parts marked.** `Workaround`, `Disabled tests` and `Upstream` say "Optional: delete if none". A pin-only page keeps only Status, Impact, Workaround and Rollback.
-- **Leading sentences.** Every section opens with a placeholder sentence, so the filled page meets lat's leading-paragraph rule.
-- **`## Rollback`:** a leading sentence that names the evidence which proves the fix, then four numbered phases:
-  1. Adopt the fix: bump the version and lift any held-back pin, once the evidence holds.
-  2. Revert the workaround (only if there is one).
-  3. Re-enable the disabled tests (only if there are any).
-  4. Clean up: while the page still exists, find every reference to it with `lat refs` on its sections and `git grep '<owner>/<repo>#<n>'` for plain-text pointers. Rewrite or remove each one, run the checks, and only then delete the page and its index line.
+The template agreed earlier, written as is. Only three changes, all from the review, differ from that version: the Rollback steps are marked optional where they apply, the leading sentence names the evidence, and step 4 finds references before deleting the page.
+
+```markdown
+# {{repo}} {{number}}: {{the defect, stated plainly}}
+
+[{{owner}}/{{repo}}#{{number}}](https://github.com/{{owner}}/{{repo}}/issues/{{number}}): {{one-line defect}}. {{State}}.
+
+## Status
+
+{{One sentence on where the issue stands.}}
+
+- **State:** {{open | fixed in vX.Y.Z, not yet adopted}}
+- **Affects:** {{versions}}
+- **Fixed in:** {{release | no fixing release confirmed}}
+- **Filed:** {{YYYY-MM-DD}}
+- **Last checked:** {{YYYY-MM-DD}}
+
+## Impact
+
+{{What breaks and in which components; what is unaffected; how it was reproduced.}}
+
+## Workaround
+
+{{Optional: delete if there is none. What we do instead, including held-back pins, linked to the narrowest symbols; why this shape; dated verification; the tests that cover it.}}
+
+## Disabled tests
+
+{{Optional: delete if there are none. One sentence, then a table of check | file; how a failure is reported; the signal that they pass again.}}
+
+## Upstream
+
+{{Optional: upstream's plan, related issues, which releases carry the fix.}}
+
+## Rollback
+
+{{One sentence: the evidence that proves the fix; do this in the change that adopts it, never before.}}
+
+1. {{Adopt the fix: bump the version or lift the pin.}}
+2. {{Optional: revert the workaround, each file and test block.}}
+3. {{Optional: re-enable the disabled tests.}}
+4. {{While this page exists, find its references (`lat refs` on its sections, `git grep '<owner>/<repo>#<number>'`) and rewrite or remove each one; run the checks; then delete this page and its index line.}}
+```
+
+A pin-only page keeps Status, Impact, Workaround and Rollback, and drops Rollback step 3.
 
 ## 2. Rewrite `.claude/skills/lat-md-upstream/SKILL.md` (general)
 
