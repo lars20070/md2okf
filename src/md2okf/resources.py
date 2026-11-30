@@ -74,7 +74,8 @@ def kit_dir(agent: str) -> Path:
 
 
 # Workaround for docker/sbx-releases#878: read so the driver can hand the body
-# to the agent itself. Remove with the workaround (see the revert checklist).
+# to the agent itself. Remove with the workaround (see the Rollback section in
+# lat.md/upstream/sbx-releases-878.md).
 # @lat: [[sbx-releases-878#Workaround]]
 _CONTEXT_TYPE = "- type: com.docker.sandbox/agent-context@2"
 

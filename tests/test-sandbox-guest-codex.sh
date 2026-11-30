@@ -18,7 +18,7 @@ AGENT_CONFIG_DIR="${HOME}/.codex"
 AGENT_INSTRUCTIONS="${HOME}/.codex/AGENTS.md"
 # Workaround for docker/sbx-releases#878: sbx 0.54.0 leaves the kit contract
 # out of AGENTS.md, so the two profile checks report `known`, not BROKEN.
-# Delete this line to switch them back on: lat.md/upstream/sbx-releases-878.md, section "Switched-off profile checks".
+# Delete this line to switch them back on: lat.md/upstream/sbx-releases-878.md, section "Disabled tests".
 AGENT_PROFILE_ISSUE="docker/sbx-releases#878"
 skills="${HOME}/.agents/skills"
 AGENT_SKILLS_DIR="${skills}"
@@ -41,7 +41,7 @@ agent_checks() {
 	check_file "${skills}/curate-okf/SKILL.md"
 
 	# Profile check: switched off while docker/sbx-releases#878 is open
-	# (AGENT_PROFILE_ISSUE above; lat.md/upstream/sbx-releases-878.md, section "Switched-off profile checks").
+	# (AGENT_PROFILE_ISSUE above; lat.md/upstream/sbx-releases-878.md, section "Disabled tests").
 	if grep -q "^# OKF Wiki Maintainer" "${AGENT_INSTRUCTIONS}" 2>/dev/null; then
 		profile_ok "Codex's global AGENTS.md carries the md2okf instructions"
 	else
