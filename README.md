@@ -27,6 +27,7 @@ config:
   flowchart:
     nodeSpacing: 35
     rankSpacing: 45
+    wrappingWidth: 300
 ---
 flowchart LR
   subgraph IN[" "]
