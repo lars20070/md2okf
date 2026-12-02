@@ -34,7 +34,19 @@ okfctl node mv old.md new.md --bundle "$PWD"   # rename: see "Renaming a page"
   `node list|show|new|rm`, `log show`, `search`, `graph export`,
   `template list|show`, `version`. `node mv`, `node new` and `node rm` add a
   line of their own under today's date in `log.md`; keep it, and write your
-  entries beside it.
+  entries beside it. Before running any of the three, check that the root log
+  decodes as UTF-8 and holds no entry in the legacy dated form:
+
+  ```bash
+  python3 -c 'open("log.md", encoding="utf-8").read()'
+  grep -nE '^- [0-9]{4}-[0-9]{2}-[0-9]{2} — ' log.md
+  ```
+
+  If the first fails or the second prints anything, do not run them: each
+  rewrites `log.md`, and would silently move a legacy entry under its own date,
+  rewriting the owner's history. Write a new page by hand
+  instead, leave a rename or removal undone, and report it together with what
+  the check found (see the `compile-okf` skill).
 - Exit codes: `0` ok, `1` findings, `2` usage or runtime error.
 
 ## Workflow

@@ -423,7 +423,10 @@ capabilities:
         - **Every run appends to the log.** After writing your pages and rebuilding the
           indexes, add an entry for each page you created or updated under today's date
           heading, creating that heading (at the top of the list) if it does not exist
-          yet. Do not rewrite or reorder entries from earlier dates.
+          yet. Do not rewrite or reorder entries from earlier dates. The one
+          exception is a `log.md` that is not valid UTF-8: leave it untouched and
+          report it, because an edit would replace its bad bytes and erase what
+          the owner needs to repair (the `compile-okf` skill says how to check).
         - Entries are short prose. The leading bold word (`**Creation**`, `**Update**`,
           `**Deprecation**`) is a convention, not a requirement. Links inside entries
           follow the same rules as everywhere else: bundle-absolute and pointing only at

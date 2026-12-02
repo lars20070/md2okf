@@ -41,7 +41,7 @@ markdownlint needs `brew install markdownlint-cli2`; yamllint and ruff run via
 needs a separate install. The lat hooks for Claude Code and Codex and the `lat`
 MCP server are different: they call a bare `lat`, so install it once with
 `npm install -g lat.md@0.13.11` if you use them.
-`make check-okf` needs `okfctl` 0.12.1: `brew install cwest/tap/okfctl`, or the
+`make check-okf` needs `okfctl` 0.13.1: `brew install cwest/tap/okfctl`, or the
 release binary when Homebrew offers another version (see "Checking the wiki").
 
 CI (`.github/workflows/ci.yml`) runs six jobs on every pull request: `lint`,
@@ -343,11 +343,11 @@ else is searched, and a missing spec exits `2`. There is no override, so a
 bundle copied elsewhere to try something out is checked in place, against the
 same spec.
 
-The sandbox installs okfctl 0.12.1, pinned by digest in each kit's recipe, and
+The sandbox installs okfctl 0.13.1, pinned by digest in each kit's recipe, and
 the gate is written against that release; it does not check the version
-itself. On the host, `okfctl version` must report 0.12.1 too. If Homebrew
-offers another release, install the 0.12.1 binary from its
-[GitHub release](https://github.com/cwest/okfctl/releases/tag/v0.12.1)
+itself. On the host, `okfctl version` must report 0.13.1 too. If Homebrew
+offers another release, install the 0.13.1 binary from its
+[GitHub release](https://github.com/cwest/okfctl/releases/tag/v0.13.1)
 instead. The check sits outside `make lint` and outside CI because `okf/` is
 generated.
 

@@ -189,7 +189,7 @@ check okfctl
 
 # The okfctl every kit pins. tests/test_kits.py holds this to the recipes'
 # release URL, so a bump that misses one side fails offline first.
-EXPECTED_OKFCTL_VERSION=0.12.1
+EXPECTED_OKFCTL_VERSION=0.13.1
 if okfctl_version="$(okfctl version 2>&1 </dev/null)" &&
 	printf '%s\n' "${okfctl_version}" | grep -Fqw "${EXPECTED_OKFCTL_VERSION}"; then
 	ok "okfctl is ${EXPECTED_OKFCTL_VERSION}"

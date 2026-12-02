@@ -16,7 +16,7 @@ AGENT_INSTRUCTIONS="${HOME}/.pi/agent/AGENTS.md"
 AGENT_RUNTIME_PATHS="${HOME}/.pi/agent/AGENTS.md ${HOME}/.pi/agent/skills"
 
 # Exact pins in kits/md2okf-pi (Pi through the image digest in the recipe).
-EXPECTED_PI_VERSION=1.4.0
+EXPECTED_PI_VERSION=1.7.0
 EXPECTED_GITHUB_MCP_VERSION=1.12.2
 EXPECTED_CONTEXT7_PI_VERSION=0.1.3
 

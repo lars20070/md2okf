@@ -4,7 +4,7 @@ Captured output of `pi --mode json`, the format `md2okf.protocols.pi` parses.
 Real output from the real Pi binary, not hand-written.
 
 Captured on 2026-10-22 with Pi `1.4.0`, the binary in the image `kits/md2okf-pi/md2okf-pi.dockerfile`
-pins (`docker.io/sbx/pi-image@sha256:134b48cf…a1d2d5`, linux/arm64), run
+pinned then (`docker.io/sbx/pi-image@sha256:134b48cf…a1d2d5`, linux/arm64), run
 directly with `docker run` rather than in an `md2okf-pi` sandbox. The flags
 were the compile's own, from `md2okf.agents.PI`, with stdin closed:
 
@@ -24,6 +24,13 @@ emitted around them: the session header, the system and user messages,
 per-token `message_update`s, the tool execution, `turn_end`, `agent_end` and
 `agent_settled`. The `bash` call really ran, in a workspace holding one
 `index.md`.
+
+The kit now pins Pi 1.7.0. The fields md2okf reads are unchanged from 1.4.0
+to 1.7.0: `message_end` and `tool_execution_start` (`toolName`, `args`) in
+Pi's `AgentEvent` union (`packages/agent/src/types.ts`). So this capture
+still exercises everything the parser consumes. It is not a byte-for-byte
+1.7.0 stream: since 1.6.0, events from an extension's `session_start`
+handler can also reach stdout.
 
 | File | Run | Exit | What it shows |
 | --- | --- | --- | --- |

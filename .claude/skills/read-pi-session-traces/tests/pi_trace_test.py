@@ -601,6 +601,73 @@ class ModernCarrierTests(TempCase):
         rendered = run("show", path, "--entry", result_id).stdout
         self.assertIn("nested calls: 3 (record incomplete)", rendered)
 
+    def test_pi_1_7_optional_fields_sum_as_recorded_and_show(self):
+        trace = Trace("pi-1-7")
+        trace.user("go")
+        recorded = usage(100, 0.5)
+        recorded["output"] = 40
+        recorded["imageOutput"] = 30
+        recorded["cost"]["total"] = 0.8
+        recorded["cost"]["totalFromProvider"] = True
+        trace.message(
+            "assistant",
+            content=[text("ok")],
+            provider="provider-a",
+            model="model-a",
+            usage=recorded,
+            stopReason="stop",
+        )
+        bash = trace.message(
+            "bashExecution",
+            command="make",
+            output="long",
+            exitCode=0,
+            truncated=True,
+            fullOutputError="ENOSPC: no space left on device",
+        )
+        tool = trace.tool_result(
+            "call-1",
+            "bash",
+            "long",
+            details={
+                "truncation": {"truncated": True},
+                "fullOutputError": "EACCES: permission denied",
+            },
+        )
+        other = trace.tool_result(
+            "call-2",
+            "other-extension",
+            "ok",
+            details={"fullOutputError": "EXTENSION_VALUE_MUST_NOT_SHOW"},
+        )
+        path = trace.write(self.folder)
+
+        output = records(run("inspect", path, "--json"))
+        total = kind(output, "session")[0]["usage"]["total"]
+        self.assertEqual(total["output"], 40)
+        self.assertNotIn("imageOutput", total)
+        self.assertEqual(total["cost"]["total"], 0.8)
+        self.assertNotIn("totalFromProvider", total["cost"])
+        self.assertEqual(self.unknown_warnings(output), [])
+
+        entries = {
+            entry["id"]: entry
+            for entry in kind(records(run("show", path, "--all", "--json")), "entry")
+        }
+        self.assertEqual(
+            entries[bash]["fullOutputError"], "ENOSPC: no space left on device"
+        )
+        self.assertEqual(
+            entries[tool]["details"]["fullOutputError"], "EACCES: permission denied"
+        )
+        self.assertNotIn("fullOutputError", entries[other]["details"])
+        rendered = run("show", path, "--all", "--unlimited").stdout
+        self.assertIn(
+            "full output not saved: ENOSPC: no space left on device", rendered
+        )
+        self.assertIn("full output not saved: EACCES: permission denied", rendered)
+        self.assertNotIn("EXTENSION_VALUE_MUST_NOT_SHOW", rendered)
+
     def test_assistant_thinking_level(self):
         trace = Trace("thinking")
         trace.user("go")
