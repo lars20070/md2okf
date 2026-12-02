@@ -33,6 +33,27 @@ and this project adheres to
 - The current wiki gives identical gate output under both okfctl releases, and
   body links in an OKF 0.3 wiki, which md2okf always writes, resolve as
   before. `make check-okf` on the host needs okfctl 0.13.1.
+- **Pi `1.7.0`, up from `1.4.0`.** Pi's changelog shows no change to the
+  `--mode json` events md2okf reads, or to the session format (still
+  version 3). The parser fixture stays the 1.4.0 capture, because the event
+  types are unchanged. `cacheWarming` stays `"streaming"`, set explicitly,
+  though Pi's default is now `"idle"`. Pi sizes the output-token request
+  more carefully: it reserves the larger of 4,096 tokens and 15% of the
+  estimated input, and if that leaves under 32,768 output tokens it keeps only
+  the fixed margin and caps output at 32,768, still within the model and window
+  limits. This guards against OpenRouter context-length 400s on long inputs.
+  Pi also retries OpenRouter empty responses and streams that end in an
+  error. The switched-off `litellm` example now
+  gets the `system` role instead of `developer`. The kit's configured
+  OpenRouter models already used `system`; an OpenRouter reasoning model with
+  an `openai/` or `anthropic/` id, which got `developer` under 1.4.0, now gets
+  `system` too. Everything else is in
+  [Pi's changelog](https://github.com/earendil-works/pi/blob/v1.7.0/packages/coding-agent/CHANGELOG.md),
+  1.5.0 to 1.7.0.
+- `read-pi-session-traces` reads Pi `1.7.0` traces. `show` reports a bash
+  run's `fullOutputError`, which says why no full-output file was saved. The
+  schema reference documents that `cost.total` may be OpenRouter's billed
+  cost while the component costs stay catalog estimates.
 
 ## [0.5.1] - 2026-11-30
 

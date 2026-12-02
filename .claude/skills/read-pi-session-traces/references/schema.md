@@ -1,10 +1,10 @@
-# Pi 1.4.0 session fields used by this skill
+# Pi 1.7.0 session fields used by this skill
 
 This reference covers only saved-session behavior consumed by `pi-trace.py`.
-It is pinned to `@earendil-works/pi-coding-agent` `1.4.0`, the version in
+It is pinned to `@earendil-works/pi-coding-agent` `1.7.0`, the version in
 `kits/md2okf-pi/md2okf-pi.dockerfile`. The trace format is still version 3; releases from
-0.86.0 on added carriers inside it, 1.4.0 itself none, and older traces read
-the same way. Treat every field as optional and unknown types as metadata.
+0.86.0 to 1.4.0 added carriers inside it, 1.5.0 to 1.7.0 added no entry types
+or carriers, only optional fields, and older traces read the same way. Treat every field as optional and unknown types as metadata.
 
 ## File and header
 
@@ -40,7 +40,7 @@ other leaves are abandoned or alternate branches. Malformed traces may contain
 missing parents, cycles, duplicate ids, non-string ids, or very large ids.
 Traversal retains full ids internally, but output clips ids to 200 characters.
 
-Pi 1.4.0 entry types consumed by the skill:
+Pi 1.7.0 entry types consumed by the skill:
 
 | Type | Allowlisted fields |
 | --- | --- |
@@ -75,9 +75,11 @@ record size. Their values and any apparent usage are ignored.
 - `toolResult`: `toolCallId`, `toolName`, `isError`, content, usage, the
   shape of `details`, and `nestedCalls` as `{count, complete}`. Truncation
   flags and `fullOutputPath` inside details are reported, but the path is never
-  opened. Nested call arguments and errors are never shown.
+  opened. For the `bash` tool only, `fullOutputError` (why no path was saved)
+  is reported too; other tools' values for that key stay opaque. Nested call
+  arguments and errors are never shown.
 - `bashExecution`: `command`, `output`, `exitCode`, `cancelled`, `truncated`,
-  `excludeFromContext`, and `fullOutputPath`.
+  `excludeFromContext`, `fullOutputPath`, and `fullOutputError`.
 - `custom`: `customType`, `display`, content, and the shape of `details`.
 
 Unknown roles expose field names and record size only.
@@ -121,7 +123,7 @@ to reconstruct the exact model request.
 
 ## Usage and tools
 
-Only Pi 1.4.0 carriers are counted:
+Only Pi 1.7.0 carriers are counted:
 
 | Source | Carrier | Model attribution |
 | --- | --- | --- |
@@ -137,6 +139,13 @@ Token fields are `input`, `output`, `cacheRead`, `cacheWrite`, `reasoning`, and
 `totalTokens`. Cost fields below `cost` are `input`, `output`, `cacheRead`,
 `cacheWrite`, and `total`. Values are summed exactly as recorded; absent fields
 contribute nothing.
+
+`cost.total` is Pi's best total: the billed cost when OpenRouter reports one
+(Pi then sets `cost.totalFromProvider: true`), otherwise the catalog estimate.
+The component costs stay catalog estimates, so they need not add up to
+`cost.total`. Two optional fields are deliberately left out: `usage.imageOutput`
+is a subset of `output`, so summing it would count those tokens twice, and
+`cost.totalFromProvider` is a flag, not an amount.
 
 Assistant `toolCall` blocks correlate to `toolResult` messages by
 `id`/`toolCallId`. Inspection reports calls, errors, calls without results,

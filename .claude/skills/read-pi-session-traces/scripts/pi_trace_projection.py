@@ -137,7 +137,7 @@ def _nested_calls(value):
     return result
 
 
-def _details(value, chars):
+def _details(value, chars, tool_name=None):
     result = shape(value)
     if isinstance(value, dict):
         truncation = value.get("truncation")
@@ -148,6 +148,10 @@ def _details(value, chars):
         path = value.get("fullOutputPath")
         if isinstance(path, str):
             result["fullOutputPath"] = clip(path, chars)
+        # Only Pi's own bash tool defines this; an extension's is opaque.
+        error = value.get("fullOutputError")
+        if tool_name == "bash" and isinstance(error, str):
+            result["fullOutputError"] = clip(error, chars)
     return result
 
 
@@ -196,7 +200,9 @@ def project_entry(record, chars, thinking=False, tools=True):
             if tools:
                 result["content"] = _content(msg.get("content"), chars, thinking, tools)
                 if msg.get("details") is not None:
-                    result["details"] = _details(msg["details"], chars)
+                    result["details"] = _details(
+                        msg["details"], chars, msg.get("toolName")
+                    )
                 usage = project_usage(msg.get("usage"))
                 if usage is not None:
                     result["usage"] = usage
@@ -205,8 +211,9 @@ def project_entry(record, chars, thinking=False, tools=True):
             for key in ("exitCode", "cancelled", "truncated", "excludeFromContext"):
                 if key in msg:
                     result[key] = scalar(msg[key], 100)
-            if isinstance(msg.get("fullOutputPath"), str):
-                result["fullOutputPath"] = clip(msg["fullOutputPath"], chars)
+            for key in ("fullOutputPath", "fullOutputError"):
+                if isinstance(msg.get(key), str):
+                    result[key] = clip(msg[key], chars)
             if tools:
                 result["output"] = clip(text_value(msg.get("output")), chars)
         elif role == "custom":
@@ -396,6 +403,12 @@ def render_entry(record):
             lines.append(f"    [{block_type} block; fields: {block.get('fields', [])}]")
     if "output" in record:
         lines.extend(f"    {line}" for line in record["output"].splitlines())
+    details = record.get("details")
+    error = record.get("fullOutputError") or (
+        details.get("fullOutputError") if isinstance(details, dict) else None
+    )
+    if error:
+        lines.append(f"    full output not saved: {error}")
     if "summary" in record:
         lines.append(f"    summary: {record['summary']}")
     if "nestedCalls" in record:

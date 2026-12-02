@@ -94,7 +94,7 @@ ASSEMBLE
 # template beneath it, for both architectures at once. Template fixes
 # therefore reach this kit only with a new digest; the README's "Bumping Pi"
 # has the check to run before bumping.
-FROM docker.io/sbx/pi-image@sha256:134b48cfc7b83a270d12d2c0ad0b7b7d0d40ffedf7dd567792246a9215a1d2d5
+FROM docker.io/sbx/pi-image@sha256:3e0d13d935eb49da2fc3c7447948ffed8de9fea58127085ac9049f9746997412
 COPY --from=fetch /out/ /
 COPY --from=assemble /out/ /
 # MIGRATION NOTE: see the descriptor. Turns off the base's v2 transition
