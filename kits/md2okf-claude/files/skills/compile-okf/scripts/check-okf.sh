@@ -20,7 +20,8 @@ set -uo pipefail
 # negative case — is checked in place, against that same spec.
 #
 # What blocks and what only advises:
-#   BLOCK   okfctl validate            OKF spec floor: frontmatter parses, and the
+#   BLOCK   okfctl validate            OKF spec floor: frontmatter parses, every
+#                                      concept and reserved file is UTF-8, and the
 #                                      reserved files follow §8 and §9
 #   BLOCK   frontmatter-guard.py       a string `type` on every page, and the wiki's
 #                                      own frontmatter and log conventions

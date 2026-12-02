@@ -16,14 +16,14 @@ case "${TARGETARCH}" in
 amd64)
 	mq_target=x86_64-unknown-linux-gnu
 	mq_sha256=e60c2295845a3dfd5bf99b97cca9e8a268f80b6f4868907efac79f06420e32d1
-	okfctl_sha256=6c66ed868feadcba6f89df45d70cf15226af4385ed5f1a7246a2f20033fe7b61
+	okfctl_sha256=2fe9947362d6f48a83b3375450fde7caa60bab4892a9208294751d2184d14783
 	gms_asset=Linux_x86_64
 	gms_sha256=95843162759da2c31dde082dd145be35db82164594796c294414b69790c2290e
 	;;
 arm64)
 	mq_target=aarch64-unknown-linux-gnu
 	mq_sha256=adc63fb3f1f01d3fe35f56deb5e09ab19f7f57142fcd7e2c8c0004fff6ed84c3
-	okfctl_sha256=e63d04fef0c3709236aa6c5813e2fb5131087c377193de21287527c2f484df1e
+	okfctl_sha256=692858e078efa646846f15caac647813ec666eab557cde63a3d220092aa65c56
 	gms_asset=Linux_arm64
 	gms_sha256=2b30f9fcc061b57456cbe38ddc0f13c88863bad49557508a9196f2d1c4cb17a5
 	;;
@@ -45,10 +45,10 @@ cd /tmp/dl
 # mq 0.8.2, the jq-like query tool for Markdown.
 fetch "https://github.com/harehare/mq/releases/download/v0.8.2/mq-${mq_target}" mq "${mq_sha256}"
 install -m 0755 mq /out/usr/local/bin/mq
-# okfctl 0.12.1, the OKF bundle tool. Only okfctl is extracted: the archive also
+# okfctl 0.13.1, the OKF bundle tool. Only okfctl is extracted: the archive also
 # carries okfctl-search, whose semantic index needs a model download from a
 # host that is not allowlisted.
-fetch "https://github.com/cwest/okfctl/releases/download/v0.12.1/okfctl_0.12.1_linux_${TARGETARCH}.tar.gz" \
+fetch "https://github.com/cwest/okfctl/releases/download/v0.13.1/okfctl_0.13.1_linux_${TARGETARCH}.tar.gz" \
 	okfctl.tar.gz "${okfctl_sha256}"
 tar xzf okfctl.tar.gz okfctl
 install -m 0755 okfctl /out/usr/local/bin/okfctl

@@ -84,11 +84,23 @@ below.
    date +%F
    ```
 
+   Before editing it, check that `log.md` decodes as UTF-8:
+
+   ```bash
+   python3 -c 'open("log.md", encoding="utf-8").read()'
+   ```
+
+   If that fails, leave `log.md` untouched in this run, and report the path
+   and the byte position the error names. An edit would replace the bad bytes
+   and erase what the owner needs to repair.
+
 8. **Check the result** and fix what it reports — see below. Do not declare the
    run finished before the check passes, except for the findings below that you
    are told to report rather than fix: a hand-written `index.md`, a Markdown
-   file that is not yours, and a fault in the root frontmatter. Name each in
-   your final message. **After it is clean**, re-run
+   file that is not yours, a fault in the root frontmatter, a legacy dated
+   `log.md` entry from an earlier run, and a file that is not UTF-8 which you
+   cannot recover or may not edit. Name each in your final message. **After it
+   is clean**, re-run
    `merkleokf -L 1 "$PWD"`, compare to the step-3 baseline, and descend only where
    hashes moved (see `merkle-okf`). Merkle confirms edits landed where intended;
    it does not prove correctness — the check remains the gate that must pass.
@@ -140,6 +152,28 @@ alone.
     reserved file breaks the spec's layout for it. Fix a page's YAML. If the
     fault is in the root `index.md` — a concept key such as `type` in its
     frontmatter, say — report it: the root frontmatter is not yours to edit.
+    Two findings need more than that:
+    - **legacy dated bullets** in `log.md` — an entry that starts at the
+      beginning of a line as `- YYYY-MM-DD — msg`, carrying its own date.
+      Never run `okfctl log append`, the fix the message names. If you wrote
+      the entry in this run, move the whole entry by hand under the
+      `## YYYY-MM-DD` heading for its own date, with a `*` bullet in place of
+      the date leader. The whole entry runs up to the next entry or heading,
+      blank lines and following paragraphs included. Keep its text, links and
+      continuations as they are, and create that heading in newest-first
+      order if there is none. If the entry was already in the log, leave it,
+      and report the file and the repair it needs: the log's history is the
+      owner's.
+    - **not valid UTF-8** — okfctl names the file and the byte offset of the
+      first bad sequence; the frontmatter guard may also report it as
+      `encoding:`, and reports a non-page such as a `README.md` only there.
+      Report the path and the offset either way. A `log.md` is never edited
+      to fix this (step 7). In a page you may edit,
+      restore the original text from its source and save the file as UTF-8.
+      For an `index.md`, rebuild the indexes as usual; if `index build` keeps
+      it as hand-written, leave it and report it like any other. Leave a file
+      you may not edit, or text you cannot recover from its source, as it is,
+      and report it.
   - **frontmatter guard** — a page has no `type`, or one YAML does not read as
     a string (`null`, `~`, `false`, a number, nothing); a page is missing a
     `title`, `description`, `tags` or `generated`, or repeats a top-level key;
