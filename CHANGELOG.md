@@ -8,15 +8,16 @@ and this project adheres to
 
 ## [Unreleased]
 
+## [0.5.2] - 2026-12-02
+
 ### Changed
 
 - **The kits ship okfctl 0.13.1**, up from 0.12.1. `okfctl validate`, which
   blocks a run, now also fails a page, `index.md` or `log.md` that is not
   valid UTF-8, and a legacy `- YYYY-MM-DD — msg` bullet inside a `log.md` date
-  group. The
-  `compile-okf` skill tells the agent how to fix each, or when to report it
-  instead: a legacy entry from an earlier run, and text it cannot recover, are
-  the owner's.
+  group. The `compile-okf` skill tells the agent how to fix each, or when to
+  report it instead: a legacy entry from an earlier run, and text it cannot
+  recover, are the owner's.
 - **The agent no longer writes a `log.md` that is not UTF-8 or that holds a
   legacy dated entry.** Editing such a log would replace its bad bytes, and
   okfctl 0.13.1's `node new`, `node mv` and `node rm` would silently regroup a
@@ -32,28 +33,36 @@ and this project adheres to
   `make check-okf` again.
 - The current wiki gives identical gate output under both okfctl releases, and
   body links in an OKF 0.3 wiki, which md2okf always writes, resolve as
-  before. `make check-okf` on the host needs okfctl 0.13.1.
+  before.
 - **Pi `1.7.0`, up from `1.4.0`.** Pi's changelog shows no change to the
   `--mode json` events md2okf reads, or to the session format (still
-  version 3). The parser fixture stays the 1.4.0 capture, because the event
-  types are unchanged. `cacheWarming` stays `"streaming"`, set explicitly,
+  version 3). The parser fixture stays the 1.4.0 capture, because the fields
+  md2okf reads are unchanged. `cacheWarming` stays `"streaming"`, set explicitly,
   though Pi's default is now `"idle"`. Pi sizes the output-token request
   more carefully: it reserves the larger of 4,096 tokens and 15% of the
   estimated input, and if that leaves under 32,768 output tokens it keeps only
   the fixed margin and caps output at 32,768, still within the model and window
   limits. This guards against OpenRouter context-length 400s on long inputs.
   Pi also retries OpenRouter empty responses and streams that end in an
-  error. The switched-off `litellm` example now
-  gets the `system` role instead of `developer`. The kit's configured
-  OpenRouter models already used `system`; an OpenRouter reasoning model with
-  an `openai/` or `anthropic/` id, which got `developer` under 1.4.0, now gets
-  `system` too. Everything else is in
+  error. The switched-off `litellm` example now gets the `system` role instead
+  of `developer`. The kit's configured OpenRouter models already used
+  `system`; an OpenRouter reasoning model with an `openai/` or `anthropic/` id,
+  which got `developer` under 1.4.0, now gets `system` too. Everything else is in
   [Pi's changelog](https://github.com/earendil-works/pi/blob/v1.7.0/packages/coding-agent/CHANGELOG.md),
   1.5.0 to 1.7.0.
-- `read-pi-session-traces` reads Pi `1.7.0` traces. `show` reports a bash
-  run's `fullOutputError`, which says why no full-output file was saved. The
-  schema reference documents that `cost.total` may be OpenRouter's billed
-  cost while the component costs stay catalog estimates.
+- **For contributors: `read-pi-session-traces` reads Pi `1.7.0` traces.**
+  `show` reports a bash run's `fullOutputError`, which says why no full-output
+  file was saved; the same key from any other tool stays opaque. The schema
+  reference documents that `cost.total` may be OpenRouter's billed cost while
+  the component costs stay catalog estimates.
+
+### Upgrading
+
+- Each agent's owned sandbox rebuilds on its next use, because every kit
+  changed: all three ship okfctl 0.13.1, and `md2okf-pi` carries Pi 1.7.0.
+  Transcripts and secrets carry over.
+- `make check-okf` on the host needs okfctl 0.13.1; `okfctl version` says
+  which you have, and `brew upgrade okfctl` updates it.
 
 ## [0.5.1] - 2026-11-30
 
