@@ -74,7 +74,7 @@ It records decisions and invariants; option lists, credential setup and
 release steps stay in `docs/` and CONTRIBUTING.md, and the graph links to
 them. `make lint` validates it with `lat check` (via `npx`). The Claude Code
 and Codex hooks and the `lat` MCP server call a bare `lat`, so they need
-`npm install -g lat.md@0.13.11`. Keep it a current-state snapshot, updated in
+`npm install -g lat.md@0.13.14`. Keep it a current-state snapshot, updated in
 the same change as the behaviour it describes.
 
 `extras/web2md/` is one upstream step: a deterministic scraper that fetches a
@@ -246,7 +246,7 @@ refuse with exit 2 and the agent's remedy when it fails; `--shell` prints the
 remedy as a warning and opens anyway, because a diagnostic shell is most useful
 exactly then.
 
-`make check-okf` is host-only and needs a generated `okf/` plus `okfctl` 0.13.1,
+`make check-okf` is host-only and needs a generated `okf/` plus `okfctl` 0.14.0,
 the kits' pin, on PATH (`brew install cwest/tap/okfctl`); it sits outside `make lint` and outside
 CI because `okf/` is gitignored output, and the driver does not call it.
 `make test-sandbox` is host-only for the other reason — it needs an sbx runtime

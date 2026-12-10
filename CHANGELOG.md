@@ -23,9 +23,21 @@ and this project adheres to
 - The Pi kit's README stores a LiteLLM key through stdin, which keeps it out of
   the process list, and states what sbx now requires: an HTTPS gateway and a key
   of at least eight characters.
+- **The sandboxes carry newer tools:** mq 0.11.1 (from 0.8.2), okfctl 0.14.0
+  (from 0.13.1), markdownlint-cli2 0.24.2 (from 0.23.2), cspell 10.7.0 (from
+  10.0.1) and ruff 0.17.7 (from 0.16.2). The gate runs the same okfctl checks as
+  before, unless your wiki has a `.okf` file with a `lint_checks` key (see
+  Upgrading). mq 0.10 and 0.11 changed its query syntax, flags and exit codes,
+  which matters only if you run your own mq queries in a sandbox; see
+  [mq's release notes](https://github.com/harehare/mq/releases).
+- **Pi `1.9.0`, up from `1.7.0`**, with the GitHub MCP server 2.3.0 (from 1.12.2)
+  and the Context7 package 0.2.0 (from 0.1.3). The `--mode json` events md2okf
+  reads and Pi's session format (still version 3) are unchanged.
 - **For contributors:** `make validate` needs kit-tck 3.0.0-m.13, and
   `make test-sandbox` counts the Claude Code and Codex profile checks as
-  failures again.
+  failures again. `make check-okf` needs okfctl 0.14.0
+  (`brew upgrade cwest/tap/okfctl`). `make lint` runs ruff 0.17.7 and lat.md
+  0.13.14; if you use the lat hooks, run `npm install -g lat.md@0.13.14`.
 
 ### Upgrading
 
@@ -37,6 +49,10 @@ and this project adheres to
 - sbx may treat a credential you approved earlier as missing, because an approval
   now has to name where the credential may be sent. Approve or store it again
   when asked.
+- If your wiki has a `.okf` file with a `lint_checks` key, check its value.
+  okfctl 0.13.1 ignored the key. 0.14.0 accepts only `one-way-link` there, which
+  adds advice to the agent's check. Any other name, even that of a default
+  check, stops the check with exit code 2. md2okf never writes this file.
 
 ## [0.5.2] - 2026-12-02
 

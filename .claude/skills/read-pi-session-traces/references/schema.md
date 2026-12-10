@@ -1,9 +1,9 @@
-# Pi 1.7.0 session fields used by this skill
+# Pi 1.9.0 session fields used by this skill
 
 This reference covers only saved-session behavior consumed by `pi-trace.py`.
-It is pinned to `@earendil-works/pi-coding-agent` `1.7.0`, the version in
+It is pinned to `@earendil-works/pi-coding-agent` `1.9.0`, the version in
 `kits/md2okf-pi/md2okf-pi.dockerfile`. The trace format is still version 3; releases from
-0.86.0 to 1.4.0 added carriers inside it, 1.5.0 to 1.7.0 added no entry types
+0.86.0 to 1.4.0 added carriers inside it, 1.5.0 to 1.9.0 added no entry types
 or carriers, only optional fields, and older traces read the same way. Treat every field as optional and unknown types as metadata.
 
 ## File and header
@@ -40,7 +40,7 @@ other leaves are abandoned or alternate branches. Malformed traces may contain
 missing parents, cycles, duplicate ids, non-string ids, or very large ids.
 Traversal retains full ids internally, but output clips ids to 200 characters.
 
-Pi 1.7.0 entry types consumed by the skill:
+Pi 1.9.0 entry types consumed by the skill:
 
 | Type | Allowlisted fields |
 | --- | --- |
@@ -123,7 +123,7 @@ to reconstruct the exact model request.
 
 ## Usage and tools
 
-Only Pi 1.7.0 carriers are counted:
+Only Pi 1.9.0 carriers are counted:
 
 | Source | Carrier | Model attribution |
 | --- | --- | --- |
@@ -133,7 +133,8 @@ Only Pi 1.7.0 carriers are counted:
 | `auxiliary` | standalone `usage` entry, any `kind` (e.g. `cache_warm`) | `provider/model` |
 
 `usage.total` sums every source. Pi counts `usage` entries in session totals
-and treats unknown `kind` values as normal usage, so the skill does too.
+and treats unknown `kind` values as normal usage, so the skill does too. Since
+1.8.0 extensions can write these entries as well, through `pi.appendUsage()`.
 
 Token fields are `input`, `output`, `cacheRead`, `cacheWrite`, `reasoning`, and
 `totalTokens`. Cost fields below `cost` are `input`, `output`, `cacheRead`,

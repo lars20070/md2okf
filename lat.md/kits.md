@@ -160,6 +160,8 @@ The split exists because the gate runs unattended inside the compile loop, and a
 - Metadata defects block: `source-missing-resource`, `timestamp-form`, `verified-event` and `superseded-by`. md2okf writes that metadata, so it can answer for it, and the skill forbids inventing a `by` or an `at` to pass.
 - `missing-xref`, `coverage-gap`, `footnote-definition`, `footnote-ref-repeat` and `tag-hygiene` advise. Footnotes can come straight from the source, and fidelity outranks a clean report; tags that look alike can mean different things.
 
+okfctl also reads `lint_checks` from a wiki's `.okf` file, which the workbench carries along like any other file. The optional `one-way-link` check it can name only advises. Any other name makes lint fail before it reports anything, so the allowlist never applies and the gate exits 2. The file is the owner's and md2okf never writes one, so the gate does not work around it.
+
 The class of each metadata, footnote and tag check is proved against the real pinned okfctl in every sandbox (see [[development#Testing#Live okfctl checks]]).
 
 Every okfctl walk passes `--no-ignore`, in the gate and in every command the instructions and skills write as code. okfctl's default walk skips directories such as `build/`, `dist/` and `vendor/` at any depth, while the spec excludes only dot-paths, so a topic directory of that name would silently drop out of the index and of every check. [[tests/test_kits.py#test_every_okfctl_walk_passes_no_ignore]] holds every kit to it.

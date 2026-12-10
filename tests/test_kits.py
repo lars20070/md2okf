@@ -360,7 +360,7 @@ def _recipe(agent: str) -> str:
     return (_kit(agent) / f"md2okf-{agent}.dockerfile").read_text(encoding="utf-8")
 
 
-# The okfctl release each recipe downloads, e.g. ".../download/v0.13.1/okfctl_0.13.1_linux_${TARGETARCH}.tar.gz".
+# The okfctl release each recipe downloads, e.g. ".../download/v0.14.0/okfctl_0.14.0_linux_${TARGETARCH}.tar.gz".
 _OKFCTL_URL = re.compile(
     r"https://github\.com/cwest/okfctl/releases/download/v(?P<tag>[0-9.]+)/okfctl_(?P<version>[0-9.]+)_linux_\$\{TARGETARCH\}\.tar\.gz"
 )

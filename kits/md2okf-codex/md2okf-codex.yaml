@@ -114,14 +114,14 @@ capabilities:
 
         # NPM_CONFIG_PREFIX is the workload's agent-owned global prefix, which
         # is on PATH.
-        - command: npm install --global markdownlint-cli2@0.23.2 cspell@10.0.1
+        - command: npm install --global markdownlint-cli2@0.24.2 cspell@10.7.0
           user: "1000"
           env: [HTTP_PROXY, HTTPS_PROXY, NO_PROXY, http_proxy, https_proxy, no_proxy, NPM_CONFIG_PREFIX]
           description: Install Markdown and spelling linters
 
         - command: |
             set -eu
-            uv tool install ruff@0.16.2
+            uv tool install ruff@0.17.7
             uv tool install yamllint@1.38.0
           user: "1000"
           env: [HTTP_PROXY, HTTPS_PROXY, NO_PROXY, http_proxy, https_proxy, no_proxy]

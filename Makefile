@@ -14,15 +14,15 @@
 #                 projects), so ephemeral and pinned like ruff.
 #   CSPELL        cspell launcher. Local and CI: `npx --yes cspell`.
 #   LAT           lat.md launcher, for `lat check` on the lat.md/ knowledge graph.
-#                 Local and CI: `npx --yes lat.md@0.13.11`, pinned so a new lat
+#                 Local and CI: `npx --yes lat.md@0.13.14`, pinned so a new lat
 #                 release cannot change what passes. `make lint LAT=lat` uses a
 #                 global install instead.
 MARKDOWNLINT ?= markdownlint-cli2
-RUFF ?= uv tool run ruff@0.16.2
+RUFF ?= uv tool run ruff@0.17.7
 PYTEST ?= uv run --project extras/web2md --group test pytest -c extras/web2md/pyproject.toml
 YAMLLINT ?= uv tool run yamllint@1.38.0
 CSPELL ?= npx --yes cspell
-LAT ?= npx --yes lat.md@0.13.11
+LAT ?= npx --yes lat.md@0.13.14
 
 # A venv is not portable across platforms, and a direct-mode sandbox shares this
 # tree with the macOS host, so Linux gets its own environment directory and the

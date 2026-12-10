@@ -166,7 +166,7 @@ check okfctl
 
 # The okfctl every kit pins. tests/test_kits.py holds this to the recipes'
 # release URL, so a bump that misses one side fails offline first.
-EXPECTED_OKFCTL_VERSION=0.13.1
+EXPECTED_OKFCTL_VERSION=0.14.0
 if okfctl_version="$(okfctl version 2>&1 </dev/null)" &&
 	printf '%s\n' "${okfctl_version}" | grep -Fqw "${EXPECTED_OKFCTL_VERSION}"; then
 	ok "okfctl is ${EXPECTED_OKFCTL_VERSION}"
@@ -278,6 +278,31 @@ gate_case footnote-ref-repeat advise 0 '' 'A claim.[^a][^a]
 
 [^a]: One.'
 gate_case tag-hygiene advise 0 '' '' Fixture
+
+# The owner's .okf sidecar travels with the wiki, and okfctl lint reads its
+# lint_checks key. The optional check it can name only advises; a name okfctl
+# does not know stops lint, so the gate cannot run and must say why.
+# sidecar_case LINT_CHECKS EXIT PATTERN
+sidecar_case() {
+	bundle="$(mktemp -d)"
+	"${gate_dir}/init-okf.sh" "${bundle}" >/dev/null 2>&1
+	printf '# Change Log\n\n## 2026-11-29\n* **Creation**: Added [Alpha](/alpha.md) and [Beta](/beta.md).\n' \
+		>"${bundle}/log.md"
+	fixture_page "${bundle}/alpha.md" Alpha "" "See [Beta](/beta.md)."
+	fixture_page "${bundle}/beta.md" Beta
+	okfctl index build --no-ignore "${bundle}" >/dev/null 2>&1
+	printf 'lint_checks: %s\n' "$1" >"${bundle}/.okf"
+	gate_output="$("${gate_dir}/check-okf.sh" "${bundle}" 2>&1)"
+	gate_status=$?
+	if [ "${gate_status}" -eq "$2" ] && printf '%s\n' "${gate_output}" | grep -q "$3"; then
+		ok "with lint_checks: $1 in .okf, the gate exits $2"
+	else
+		broken "with lint_checks: $1 in .okf, the gate does not exit $2 with '$3' (exit ${gate_status}): ${gate_output}"
+	fi
+	rm -rf "${bundle}"
+}
+sidecar_case one-way-link 0 '^advise one-way-link:'
+sidecar_case unknown-check 2 'unknown lint check "unknown-check"'
 
 # A page whose type YAML reads as null is no concept: okfctl only warns and
 # leaves it out of the index, so the gate must fail on the guard's finding.

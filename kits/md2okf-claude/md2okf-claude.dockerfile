@@ -21,13 +21,13 @@ set -eu
 case "${TARGETARCH}" in
 amd64)
 	mq_target=x86_64-unknown-linux-gnu
-	mq_sha256=e60c2295845a3dfd5bf99b97cca9e8a268f80b6f4868907efac79f06420e32d1
-	okfctl_sha256=2fe9947362d6f48a83b3375450fde7caa60bab4892a9208294751d2184d14783
+	mq_sha256=ed1519cd8ee8f95c8c99a4ca85f0341a1fde71206df3fa6e35f71d95f95190a2
+	okfctl_sha256=5f83624d960da95b53d1d38ab3f8d74b5a3246f1654f7e57c055aa5abef5efc4
 	;;
 arm64)
 	mq_target=aarch64-unknown-linux-gnu
-	mq_sha256=adc63fb3f1f01d3fe35f56deb5e09ab19f7f57142fcd7e2c8c0004fff6ed84c3
-	okfctl_sha256=692858e078efa646846f15caac647813ec666eab557cde63a3d220092aa65c56
+	mq_sha256=434cc906dd930260aa0d727d530d02936a9236255a08cbd30b72bee50d426d54
+	okfctl_sha256=020795564942e8301571be1d0da117d72885d14ed1355bfa315b7393ffd206db
 	;;
 *)
 	echo "unsupported architecture: ${TARGETARCH}" >&2
@@ -44,13 +44,13 @@ fetch() {
 }
 mkdir -p /tmp/dl /out/usr/local/bin
 cd /tmp/dl
-# mq 0.8.2, the jq-like query tool for Markdown.
-fetch "https://github.com/harehare/mq/releases/download/v0.8.2/mq-${mq_target}" mq "${mq_sha256}"
+# mq 0.11.1, the jq-like query tool for Markdown.
+fetch "https://github.com/harehare/mq/releases/download/v0.11.1/mq-${mq_target}" mq "${mq_sha256}"
 install -m 0755 mq /out/usr/local/bin/mq
-# okfctl 0.13.1, the OKF bundle tool. Only okfctl is extracted: the archive also
+# okfctl 0.14.0, the OKF bundle tool. Only okfctl is extracted: the archive also
 # carries okfctl-search, whose semantic index needs a model download from a
 # host that is not allowlisted.
-fetch "https://github.com/cwest/okfctl/releases/download/v0.13.1/okfctl_0.13.1_linux_${TARGETARCH}.tar.gz" \
+fetch "https://github.com/cwest/okfctl/releases/download/v0.14.0/okfctl_0.14.0_linux_${TARGETARCH}.tar.gz" \
 	okfctl.tar.gz "${okfctl_sha256}"
 tar xzf okfctl.tar.gz okfctl
 install -m 0755 okfctl /out/usr/local/bin/okfctl
