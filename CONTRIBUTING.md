@@ -73,8 +73,8 @@ and overlay ownership, and the script checks that a mixin ships nothing owned by
 anyone but root and the agent.
 
 It needs Docker with Buildx and
-[kit-tck 3.0.0-m.12](https://github.com/docker/sandbox-kit-spec/releases/tag/v3.0.0-m.12),
-the spec version sbx 0.54.0 bundles; it needs no sbx daemon and no login. It
+[kit-tck 3.0.0-m.13](https://github.com/docker/sandbox-kit-spec/releases/tag/v3.0.0-m.13),
+the spec version sbx 0.56.0 bundles; it needs no sbx daemon and no login. It
 creates a `docker-container` Buildx builder called `md2okf-kits` if none is
 named in `KIT_BUILDER`, because exporting an OCI layout needs one. A cold run
 pulls the frontend and the base images, so it is not offline. It builds

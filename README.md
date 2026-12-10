@@ -150,7 +150,7 @@ Changes made in either session stay in the sandbox's working copy: they are not 
 
 ## Install sbx
 
-Install the `sbx` command-line tool, version 0.54.0 or newer, and sign in.
+Install the `sbx` command-line tool, version 0.56.0 or newer, and sign in.
 `md2okf` refuses an older `sbx`.
 
 [macOS:](https://docs.docker.com/ai/sandboxes/install/#install-on-macos)

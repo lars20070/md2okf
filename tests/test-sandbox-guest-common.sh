@@ -20,11 +20,6 @@
 #   AGENT_RUNTIME_PATHS space-separated files and directories of agent config,
 #                       searched for the forbidden ../okf spelling
 #   agent_checks        a function: the agent's own files and credential
-#   AGENT_PROFILE_ISSUE optional; set by the Claude Code and Codex files only.
-#                       While docker/sbx-releases#878 is open, the profile
-#                       checks (AGENT_INSTRUCTIONS carries the kit contract)
-#                       report `known` instead of BROKEN. Remove with the
-#                       workaround: see lat.md/upstream/sbx-releases-878.md, section "Disabled tests".
 #
 # POSIX sh, not bash: the guest shell is `sh`, so the `#!/bin/sh` shebang above
 # is what makes shellcheck reject a bashism here rather than leaving it to fail
@@ -39,24 +34,6 @@
 failures=0
 
 ok() { echo "ok $*"; }
-# Switched off for docker/sbx-releases#878 (see AGENT_PROFILE_ISSUE above):
-# a known failure is reported but not counted. Remove with the workaround.
-known() { echo "known $*"; }
-# A profile check that passes again while switched off: the upstream fix
-# may have landed, so say so loudly (still not a failure).
-profile_ok() {
-	ok "$*"
-	if [ -n "${AGENT_PROFILE_ISSUE:-}" ]; then
-		echo "NOTE: this profile check passes again, so ${AGENT_PROFILE_ISSUE} may be fixed: follow the Rollback section in lat.md/upstream/sbx-releases-878.md"
-	fi
-}
-profile_broken() {
-	if [ -n "${AGENT_PROFILE_ISSUE:-}" ]; then
-		known "$* (switched off: ${AGENT_PROFILE_ISSUE}, see lat.md/upstream/sbx-releases-878.md)"
-	else
-		broken "$*"
-	fi
-}
 broken() {
 	echo "BROKEN $*"
 	failures=$((failures + 1))
@@ -332,12 +309,10 @@ rm -rf "${bundle}"
 
 # Provenance: pages must be signed by the agent that wrote them.
 check_file "${AGENT_INSTRUCTIONS}"
-# Profile check: switched off for Claude Code and Codex while
-# docker/sbx-releases#878 is open (lat.md/upstream/sbx-releases-878.md, section "Disabled tests").
 if grep -q "generated: { by: ${AGENT_NAME}/" "${AGENT_INSTRUCTIONS}" 2>/dev/null; then
-	profile_ok "the instructions sign pages as ${AGENT_NAME}/"
+	ok "the instructions sign pages as ${AGENT_NAME}/"
 else
-	profile_broken "the instructions do not sign pages as ${AGENT_NAME}/: ${AGENT_INSTRUCTIONS}"
+	broken "the instructions do not sign pages as ${AGENT_NAME}/: ${AGENT_INSTRUCTIONS}"
 fi
 
 # shellcheck disable=SC2086 # AGENT_RUNTIME_PATHS is a deliberate word list

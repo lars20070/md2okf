@@ -1,8 +1,8 @@
-# syntax=docker/sandbox-kit:3@sha256:8561468d43a0466e24dd048e3c6c2115d878ee36d71c4571195f1de2a63c2b5b
+# syntax=docker/sandbox-kit:3@sha256:922fd778877714b2353de978c4993b81fe2e1908793630205eedbd7229ca0a1f
 # md2okf's Pi kit: a schema v3 WORKLOAD. Runs the Pi terminal coding agent in a
 # Docker Sandbox microVM, configured for OpenRouter and proxy-managed API
 # credentials. md2okf runs it as `sbx run <this directory> ...`. The frontend
-# above (kit-spec v3.0.0-m.12, the one sbx 0.54.0 bundles) builds
+# above (kit-spec v3.0.0-m.13, the one sbx 0.56.0 bundles) builds
 # md2okf-pi.dockerfile beside this file into the kit's image. It is pinned by
 # digest because it produces the published bytes.
 #

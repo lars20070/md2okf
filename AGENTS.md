@@ -273,7 +273,7 @@ Sandbox Kits before considering the task complete:
 ```
 
 This builds every `kits/md2okf-*/md2okf-*.yaml` with `docker buildx` and checks the
-built artifact with `kit-tck` (3.0.0-m.12, the spec sbx 0.54.0 bundles).
+built artifact with `kit-tck` (3.0.0-m.13, the spec sbx 0.56.0 bundles).
 `sbx kit validate` cannot read a schema v3 source kit, so the build is the
 check: the kit frontend validates the descriptor first, then kit-tck judges
 annotations, layers, image config and overlay ownership. It needs Docker with

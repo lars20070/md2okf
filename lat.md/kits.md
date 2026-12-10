@@ -14,6 +14,7 @@ Three hand-written copies of the OKF authoring contract must not drift apart, so
 - Identical in every kit: the install hook that writes the helper CLI shims, the `compile-okf` gate scripts (`check-okf.sh`, `frontmatter-guard.py` and `init-okf.sh`), the pinned `mq` and `okfctl` digests, and the okfctl release URL. The two mixins' install hooks and network policies are identical as a whole, since they add the same toolchain.
 - The okfctl pin is held in step with the live sandbox suite's expected version ([[tests/test_kits.py#test_the_sandbox_suite_expects_the_pinned_okfctl]]), and every recipe sets the mode of both gate shell scripts, since `COPY` does not reliably keep the exec bit ([[tests/test_kits.py#test_every_gate_script_is_made_executable]]).
 - No kit keeps a v2 `spec.yaml`, every kit directory is named `md2okf-<agent>` after the descriptor it holds (a directory of gitignored host clutter only, which git leaves behind when a kit moves, is skipped), and every descriptor pins the same kit frontend by digest.
+- Each mixin's `agent-context@2` entry declares `delivery: inline` ([[tests/test_kits.py#test_every_mixin_delivers_its_instructions_inline]]). Leaving it out is valid, but sbx then puts only a pointer to the body in the profile.
 
 ## Authoring rules
 

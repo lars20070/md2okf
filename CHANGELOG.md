@@ -8,6 +8,36 @@ and this project adheres to
 
 ## [Unreleased]
 
+### Changed
+
+- **md2okf now needs sbx 0.56.0 or newer**, up from 0.54.0, and refuses an
+  older one. The kits move to the kit spec it bundles, v3.0.0-m.13.
+- **Claude Code and Codex read md2okf's instructions from their own profile
+  again**, so `md2okf --agent` sessions follow them too, not only compiles. Both
+  kits now set `delivery: inline`, the fix for
+  [docker/sbx-releases#878](https://github.com/docker/sbx-releases/issues/878).
+  md2okf no longer passes the instructions on each compile's command line, and
+  `--dry-run` no longer shows a placeholder for them.
+- **The agent dates its work in your time zone.** sbx 0.56.0 gives the sandbox
+  the host's time zone, so near midnight a `log.md` entry now carries your date.
+- The Pi kit's README stores a LiteLLM key through stdin, which keeps it out of
+  the process list, and states what sbx now requires: an HTTPS gateway and a key
+  of at least eight characters.
+- **For contributors:** `make validate` needs kit-tck 3.0.0-m.13, and
+  `make test-sandbox` counts the Claude Code and Codex profile checks as
+  failures again.
+
+### Upgrading
+
+- Upgrade sbx with Homebrew or APT. Each agent's sandbox rebuilds once on its
+  next use. Transcripts carry over.
+- If md2okf says you are not logged in right after the upgrade, run `sbx ls`. It
+  shows the real reason, which may be that the sbx daemon needs a restart
+  (`sbx daemon restart`).
+- sbx may treat a credential you approved earlier as missing, because an approval
+  now has to name where the credential may be sent. Approve or store it again
+  when asked.
+
 ## [0.5.2] - 2026-12-02
 
 ### Changed

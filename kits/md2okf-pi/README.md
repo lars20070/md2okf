@@ -96,7 +96,8 @@ Switching to it takes four steps.
 
 1. **Name the gateway.** In `files/home/.pi/agent/models.json`, put your
    gateway's URL in `baseUrl` in place of the `litellm.example.com` placeholder,
-   and the model you want in `models`.
+   and the model you want in `models`. Use an `https://` URL: by default sbx
+   does not add a stored key to a plain HTTP request.
 2. **Choose it.** In `files/home/.pi/agent/settings.json`, set
    `"defaultProvider": "litellm"` and `"defaultModel"` to the model id. Pi needs
    both, and both must match an entry in `models.json`.
@@ -110,15 +111,15 @@ Switching to it takes four steps.
    copies the config in.
 
 ```bash
-sbx secret set-custom --sandbox md2okf-pi --host <your-gateway-host> \
-  --env LITELLM_API_KEY --value "$LITELLM_API_KEY"
+printf '%s' "$LITELLM_API_KEY" | sbx secret set-custom --sandbox md2okf-pi \
+  --host <your-gateway-host> --env LITELLM_API_KEY --header Authorization --value-stdin
 ```
 
 Only `set-custom` here. Plain `set` knows a fixed list of built-in services;
-OpenRouter is on it, a gateway is not. sbx still marks `set-custom`
-experimental. It has no stdin form either, so the key is visible to anything
-that can list processes for as long as the command runs. Reading it from an
-exported variable, as above, at least keeps it out of your shell history.
+OpenRouter is on it, a gateway is not. The key must be at least eight
+characters long, or sbx never substitutes it. `--header` names the one request
+header sbx may put it in. `--value-stdin` keeps the key out of your shell
+history and the process list. sbx still marks `set-custom` experimental.
 
 ## Context7 docs extension
 

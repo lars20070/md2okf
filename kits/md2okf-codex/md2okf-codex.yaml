@@ -1,9 +1,9 @@
-# syntax=docker/sandbox-kit:3@sha256:8561468d43a0466e24dd048e3c6c2115d878ee36d71c4571195f1de2a63c2b5b
+# syntax=docker/sandbox-kit:3@sha256:922fd778877714b2353de978c4993b81fe2e1908793630205eedbd7229ca0a1f
 # md2okf's Codex kit: a schema v3 MIXIN over Docker's published `codex`
 # workload. md2okf composes it as
 #   sbx run --kit <this directory> docker.io/sbx/codex@sha256:<digest> ...
 # with the workload pinned by digest in md2okf.agents (CODEX.workload_ref).
-# The frontend above (kit-spec v3.0.0-m.12, the one sbx 0.54.0 bundles) builds
+# The frontend above (kit-spec v3.0.0-m.13, the one sbx 0.56.0 bundles) builds
 # md2okf-codex.dockerfile beside this file into the mixin's one layer. It is
 # pinned by digest because it produces the published bytes.
 #
@@ -189,6 +189,9 @@ capabilities:
   # workspace's parent directory, where Codex never looks.
   - type: com.docker.sandbox/agent-context@2
     config:
+      # Straight into the profile. The default, progressive, leaves only a
+      # pointer there to a per-kit file the agent may never open.
+      delivery: inline
       content: |
         # OKF Wiki Maintainer
 
