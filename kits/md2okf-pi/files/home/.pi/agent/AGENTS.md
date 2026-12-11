@@ -17,12 +17,12 @@ to the host working tree. Four more host paths are mounted:
 - `../md/` — read-only source documents
 - `../scripts/` — read-only, the projects behind the CLIs listed below
 - `../SPEC.md` — read-only, the OKF specification
-- `~/.pi/agent/sessions` — writable, where Pi keeps your sessions. md2okf
+- `~/.pi/agent/sessions` — writable, where Pi keeps your transcripts. md2okf
   mounts its own sessions directory there, so they outlive the sandbox
 
 Nothing else from the user's project is mounted, so no other file of theirs
 is visible or reachable — not the repository, not its history, not its
-configuration. A write anywhere outside the wiki and the sessions directory
+configuration. A write anywhere outside the wiki and the transcript directory
 either fails or lands in the VM's own filesystem and is lost when the sandbox
 is removed.
 
