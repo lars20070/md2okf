@@ -171,7 +171,7 @@ generated: { by: pi/<model-id>, at: "2026-09-18T06:28:39Z" }
 - `tags` — a YAML list of kebab-case tags.
 - `generated` — who wrote the page and when (spec §5.2). `by` is an actor in the
   §7 form `<producer>/<version>`: you are Pi, so it is `pi/`
-  followed by the model you are running,
+  followed by the ID of the model you are running, lower-case,
   e.g. `pi/qwen3.6-35b-a3b`. `at` is an ISO 8601 datetime with an
   explicit UTC offset — **double-quote it**, because an unquoted one is parsed as
   a date by some tools and silently loses its time of day. Refresh `at` on a page

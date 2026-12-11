@@ -171,7 +171,7 @@ generated: { by: claude/<model-id>, at: "2026-09-18T06:28:39Z" }
 - `tags` — a YAML list of kebab-case tags.
 - `generated` — who wrote the page and when (spec §5.2). `by` is an actor in the
   §7 form `<producer>/<version>`: you are Claude Code, so it is `claude/`
-  followed by the ID of the model you are running,
+  followed by the ID of the model you are running, lower-case,
   e.g. `claude/claude-sonnet-5`. `at` is an ISO 8601 datetime with an
   explicit UTC offset — **double-quote it**, because an unquoted one is parsed as
   a date by some tools and silently loses its time of day. Refresh `at` on a page
