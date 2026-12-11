@@ -26,12 +26,6 @@ configuration. A write anywhere outside the wiki and the transcript directory
 either fails or lands in the VM's own filesystem and is lost when the sandbox
 is removed.
 
-These instructions reach you through your global `AGENTS.md`
-(`~/.codex/AGENTS.md`), which also carries the sandbox's own generic notes,
-written for any project. The wiki is not a git repository, so no project
-`AGENTS.md` applies. Where the generic notes disagree with these md2okf
-instructions, these win; `../SPEC.md` outranks both.
-
 `sudo` is passwordless. If a host is blocked by policy, stop and ask the user to
 allow it with `sbx policy allow network "<host>"`; do not work around the block.
 

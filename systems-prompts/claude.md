@@ -26,10 +26,6 @@ configuration. A write anywhere outside the wiki and the transcript directory
 either fails or lands in the VM's own filesystem and is lost when the sandbox
 is removed.
 
-This file also carries the sandbox's own generic notes, written for any project.
-Where they disagree with these md2okf instructions, these win; `../SPEC.md`
-outranks both.
-
 `sudo` is passwordless. If a host is blocked by policy, stop and ask the user to
 allow it with `sbx policy allow network "<host>"`; do not work around the block.
 
