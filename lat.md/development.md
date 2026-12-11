@@ -50,6 +50,7 @@ The offline suites cannot run okfctl, so [[tests/test-sandbox-guest-common.sh]] 
 - **The pin**: `okfctl version` reports the version the recipes pin.
 - **Index fixture**: nested topics, one named `build/`, built twice with `--no-ignore`. Every page must be listed, both builds must write the same bytes, and `index check` must pass. No label text is asserted, since the summary format is okfctl's.
 - **Gate contract**: one bundle per metadata, footnote and tag lint check, each otherwise clean, so the gate's exit status is that check's alone. A blocking check must print `BLOCK <id>:` and exit 1, an advisory one `advise <id>:` and exit 0 (see [[lat.md/kits#Skills#The gate]]).
+- **The owner's `.okf`**: `lint_checks: one-way-link` must only add advice, and an unknown name must stop the gate with exit 2 and okfctl's message (see [[lat.md/kits#Skills#The gate]]).
 - **A page okfctl drops**: a page whose `type` is an anchored null must be missing from okfctl's index and fail the gate on the guard's `type` finding. The first half proves the failure mode is real; if a later okfctl indexes the page, the check says the guard's rule needs another look.
 
 ## Packaging

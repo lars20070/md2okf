@@ -15,17 +15,17 @@ set -eu
 case "${TARGETARCH}" in
 amd64)
 	mq_target=x86_64-unknown-linux-gnu
-	mq_sha256=e60c2295845a3dfd5bf99b97cca9e8a268f80b6f4868907efac79f06420e32d1
-	okfctl_sha256=2fe9947362d6f48a83b3375450fde7caa60bab4892a9208294751d2184d14783
+	mq_sha256=ed1519cd8ee8f95c8c99a4ca85f0341a1fde71206df3fa6e35f71d95f95190a2
+	okfctl_sha256=5f83624d960da95b53d1d38ab3f8d74b5a3246f1654f7e57c055aa5abef5efc4
 	gms_asset=Linux_x86_64
-	gms_sha256=95843162759da2c31dde082dd145be35db82164594796c294414b69790c2290e
+	gms_sha256=c420926e6a59bf29b18eb80c36f0f48fafb733c3c008bb1d487c294f4d3c6fd7
 	;;
 arm64)
 	mq_target=aarch64-unknown-linux-gnu
-	mq_sha256=adc63fb3f1f01d3fe35f56deb5e09ab19f7f57142fcd7e2c8c0004fff6ed84c3
-	okfctl_sha256=692858e078efa646846f15caac647813ec666eab557cde63a3d220092aa65c56
+	mq_sha256=434cc906dd930260aa0d727d530d02936a9236255a08cbd30b72bee50d426d54
+	okfctl_sha256=020795564942e8301571be1d0da117d72885d14ed1355bfa315b7393ffd206db
 	gms_asset=Linux_arm64
-	gms_sha256=2b30f9fcc061b57456cbe38ddc0f13c88863bad49557508a9196f2d1c4cb17a5
+	gms_sha256=6f79d97406ab6ac5a19f418f25ad5eca2a739f8d651d3b59595cbb90c0b8b648
 	;;
 *)
 	echo "unsupported architecture: ${TARGETARCH}" >&2
@@ -42,21 +42,21 @@ fetch() {
 }
 mkdir -p /tmp/dl /out/usr/local/bin
 cd /tmp/dl
-# mq 0.8.2, the jq-like query tool for Markdown.
-fetch "https://github.com/harehare/mq/releases/download/v0.8.2/mq-${mq_target}" mq "${mq_sha256}"
+# mq 0.11.1, the jq-like query tool for Markdown.
+fetch "https://github.com/harehare/mq/releases/download/v0.11.1/mq-${mq_target}" mq "${mq_sha256}"
 install -m 0755 mq /out/usr/local/bin/mq
-# okfctl 0.13.1, the OKF bundle tool. Only okfctl is extracted: the archive also
+# okfctl 0.14.0, the OKF bundle tool. Only okfctl is extracted: the archive also
 # carries okfctl-search, whose semantic index needs a model download from a
 # host that is not allowlisted.
-fetch "https://github.com/cwest/okfctl/releases/download/v0.13.1/okfctl_0.13.1_linux_${TARGETARCH}.tar.gz" \
+fetch "https://github.com/cwest/okfctl/releases/download/v0.14.0/okfctl_0.14.0_linux_${TARGETARCH}.tar.gz" \
 	okfctl.tar.gz "${okfctl_sha256}"
 tar xzf okfctl.tar.gz okfctl
 install -m 0755 okfctl /out/usr/local/bin/okfctl
-# github-mcp-server 1.12.2, which Pi runs over stdio (files/home/.pi/agent/
+# github-mcp-server 2.3.0, which Pi runs over stdio (files/home/.pi/agent/
 # mcp.json). Like mq and okfctl, checked against the digests pinned above
 # rather than the release's own checksums file, so a re-uploaded asset fails
 # the build.
-fetch "https://github.com/github/github-mcp-server/releases/download/v1.12.2/github-mcp-server_${gms_asset}.tar.gz" \
+fetch "https://github.com/github/github-mcp-server/releases/download/v2.3.0/github-mcp-server_${gms_asset}.tar.gz" \
 	gms.tar.gz "${gms_sha256}"
 tar xzf gms.tar.gz github-mcp-server
 install -m 0755 github-mcp-server /out/usr/local/bin/github-mcp-server
@@ -94,7 +94,7 @@ ASSEMBLE
 # template beneath it, for both architectures at once. Template fixes
 # therefore reach this kit only with a new digest; the README's "Bumping Pi"
 # has the check to run before bumping.
-FROM docker.io/sbx/pi-image@sha256:3e0d13d935eb49da2fc3c7447948ffed8de9fea58127085ac9049f9746997412
+FROM docker.io/sbx/pi-image@sha256:598f78065c8895f2a68ee166ff3289c823fcf52dff6c719a692b595de060cb31
 COPY --from=fetch /out/ /
 COPY --from=assemble /out/ /
 # MIGRATION NOTE: see the descriptor. Turns off the base's v2 transition

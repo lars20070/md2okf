@@ -1,8 +1,8 @@
-# syntax=docker/sandbox-kit:3@sha256:8561468d43a0466e24dd048e3c6c2115d878ee36d71c4571195f1de2a63c2b5b
+# syntax=docker/sandbox-kit:3@sha256:922fd778877714b2353de978c4993b81fe2e1908793630205eedbd7229ca0a1f
 # md2okf's Pi kit: a schema v3 WORKLOAD. Runs the Pi terminal coding agent in a
 # Docker Sandbox microVM, configured for OpenRouter and proxy-managed API
 # credentials. md2okf runs it as `sbx run <this directory> ...`. The frontend
-# above (kit-spec v3.0.0-m.12, the one sbx 0.54.0 bundles) builds
+# above (kit-spec v3.0.0-m.13, the one sbx 0.56.0 bundles) builds
 # md2okf-pi.dockerfile beside this file into the kit's image. It is pinned by
 # digest because it produces the published bytes.
 #
@@ -197,14 +197,14 @@ capabilities:
           description: Configure npm proxy
 
         # NPM_CONFIG_PREFIX is the image's agent-owned global prefix, on PATH.
-        - command: npm install --global markdownlint-cli2@0.23.2 cspell@10.0.1
+        - command: npm install --global markdownlint-cli2@0.24.2 cspell@10.7.0
           user: "1000"
           env: [HTTP_PROXY, HTTPS_PROXY, NO_PROXY, http_proxy, https_proxy, no_proxy, NPM_CONFIG_PREFIX]
           description: Install Markdown and spelling linters
 
         - command: |
             set -eu
-            uv tool install ruff@0.16.2
+            uv tool install ruff@0.17.7
             uv tool install yamllint@1.38.0
           user: "1000"
           env: [HTTP_PROXY, HTTPS_PROXY, NO_PROXY, http_proxy, https_proxy, no_proxy]
@@ -215,7 +215,7 @@ capabilities:
         # which the kit already ships with the same pin.
         - command: |
             set -eu
-            CONTEXT7_PI_VERSION=0.1.3
+            CONTEXT7_PI_VERSION=0.2.0
             pi install "npm:@upstash/context7-pi@${CONTEXT7_PI_VERSION}"
           user: "1000"
           env: [HTTP_PROXY, HTTPS_PROXY, NO_PROXY, http_proxy, https_proxy, no_proxy, NPM_CONFIG_PREFIX]

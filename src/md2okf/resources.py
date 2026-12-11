@@ -7,7 +7,6 @@ step. The checkout fallback is a second code path and is tested on its own.
 
 from __future__ import annotations
 
-import functools
 import re
 from importlib.resources import files
 from pathlib import Path
@@ -71,79 +70,6 @@ def kit_dir(agent: str) -> Path:
     if root is not None:
         return root / "kits" / kit
     return _checkout_path(f"kits/{kit}", f"the {agent} sandbox kit")
-
-
-# Workaround for docker/sbx-releases#878: read so the driver can hand the body
-# to the agent itself. Remove with the workaround (see the Rollback section in
-# lat.md/upstream/sbx-releases-878.md).
-# @lat: [[sbx-releases-878#Workaround]]
-_CONTEXT_TYPE = "- type: com.docker.sandbox/agent-context@2"
-
-
-def _indent(line: str) -> int:
-    return len(line) - len(line.lstrip(" "))
-
-
-def context_body(descriptor: str) -> str | None:
-    """The `agent-context@2` entry's `content: |` body, as YAML's clip chomping yields it.
-
-    Read as text, because the driver is stdlib-only. The `content: |` key is
-    looked for only inside that capability: the search stops at the next line
-    indented no deeper than the entry's own `- type:` line, so a later
-    capability's body is never taken. The block ends at its first
-    less-indented line. None when the entry, the key or a non-blank body is
-    missing.
-    """
-    lines = descriptor.splitlines()
-    starts = [i for i, line in enumerate(lines) if line.strip() == _CONTEXT_TYPE]
-    if not starts:
-        return None
-    entry_indent = _indent(lines[starts[0]])
-    content = None
-    for i in range(starts[0] + 1, len(lines)):
-        line = lines[i]
-        if line.strip() and _indent(line) <= entry_indent:
-            break
-        if line.strip() == "content: |":
-            content = i
-            break
-    if content is None:
-        return None
-    block = lines[content + 1 :]
-    first = next((line for line in block if line.strip()), None)
-    if first is None or _indent(first) <= _indent(lines[content]):
-        return None
-    body_indent = _indent(first)
-    kept: list[str] = []
-    for line in block:
-        if line.strip() and _indent(line) < body_indent:
-            break
-        kept.append(line[body_indent:])
-    while kept and not kept[-1].strip():
-        kept.pop()
-    return "\n".join(kept) + "\n"
-
-
-@functools.cache
-def kit_instructions(agent: str) -> str:
-    """The authoring contract one agent's kit declares as its `agent-context@2` body.
-
-    Workaround for docker/sbx-releases#878: sbx 0.54.0 puts a mixin's body in
-    a per-kit file instead of the agent's profile, so the driver passes this
-    text to the agent directly. Raises ResourcesError, naming the agent and
-    the descriptor, when the body cannot be read.
-    """
-    descriptor = kit_dir(agent) / f"md2okf-{agent}.yaml"
-    try:
-        text = descriptor.read_text(encoding="utf-8")
-    except (OSError, UnicodeDecodeError) as exc:
-        raise ResourcesError(f"cannot read the {agent} kit descriptor ({descriptor}): {exc}") from exc
-    body = context_body(text)
-    if body is None:
-        raise ResourcesError(
-            f"the {agent} kit descriptor ({descriptor}) has no agent-context@2 entry with a non-empty `content: |` body"
-        )
-    return body
 
 
 def spec_md() -> Path:

@@ -14,6 +14,7 @@ Three hand-written copies of the OKF authoring contract must not drift apart, so
 - Identical in every kit: the install hook that writes the helper CLI shims, the `compile-okf` gate scripts (`check-okf.sh`, `frontmatter-guard.py` and `init-okf.sh`), the pinned `mq` and `okfctl` digests, and the okfctl release URL. The two mixins' install hooks and network policies are identical as a whole, since they add the same toolchain.
 - The okfctl pin is held in step with the live sandbox suite's expected version ([[tests/test_kits.py#test_the_sandbox_suite_expects_the_pinned_okfctl]]), and every recipe sets the mode of both gate shell scripts, since `COPY` does not reliably keep the exec bit ([[tests/test_kits.py#test_every_gate_script_is_made_executable]]).
 - No kit keeps a v2 `spec.yaml`, every kit directory is named `md2okf-<agent>` after the descriptor it holds (a directory of gitignored host clutter only, which git leaves behind when a kit moves, is skipped), and every descriptor pins the same kit frontend by digest.
+- Each mixin's `agent-context@2` entry declares `delivery: inline` ([[tests/test_kits.py#test_every_mixin_delivers_its_instructions_inline]]). Leaving it out is valid, but sbx then puts only a pointer to the body in the profile.
 
 ## Authoring rules
 
@@ -158,6 +159,8 @@ The split exists because the gate runs unattended inside the compile loop, and a
 - Structural defects block: `broken-link`, `orphan`, `type-hygiene`, `status-lifecycle` and `spec-version`. Each has one correct fix.
 - Metadata defects block: `source-missing-resource`, `timestamp-form`, `verified-event` and `superseded-by`. md2okf writes that metadata, so it can answer for it, and the skill forbids inventing a `by` or an `at` to pass.
 - `missing-xref`, `coverage-gap`, `footnote-definition`, `footnote-ref-repeat` and `tag-hygiene` advise. Footnotes can come straight from the source, and fidelity outranks a clean report; tags that look alike can mean different things.
+
+okfctl also reads `lint_checks` from a wiki's `.okf` file, which the workbench carries along like any other file. The optional `one-way-link` check it can name only advises. Any other name makes lint fail before it reports anything, so the allowlist never applies and the gate exits 2. The file is the owner's and md2okf never writes one, so the gate does not work around it.
 
 The class of each metadata, footnote and tag check is proved against the real pinned okfctl in every sandbox (see [[development#Testing#Live okfctl checks]]).
 

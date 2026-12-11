@@ -1,9 +1,9 @@
-# syntax=docker/sandbox-kit:3@sha256:8561468d43a0466e24dd048e3c6c2115d878ee36d71c4571195f1de2a63c2b5b
+# syntax=docker/sandbox-kit:3@sha256:922fd778877714b2353de978c4993b81fe2e1908793630205eedbd7229ca0a1f
 # md2okf's Claude Code kit: a schema v3 MIXIN over Docker's published `claude`
 # workload. md2okf composes it as
 #   sbx run --kit <this directory> docker.io/sbx/claude@sha256:<digest> ...
 # with the workload pinned by digest in md2okf.agents (CLAUDE.workload_ref).
-# The frontend above (kit-spec v3.0.0-m.12, the one sbx 0.54.0 bundles) builds
+# The frontend above (kit-spec v3.0.0-m.13, the one sbx 0.56.0 bundles) builds
 # md2okf-claude.dockerfile beside this file into the mixin's one layer. It is
 # pinned by digest because it produces the published bytes.
 #
@@ -114,14 +114,14 @@ capabilities:
 
         # NPM_CONFIG_PREFIX is the workload's agent-owned global prefix, which
         # is on PATH.
-        - command: npm install --global markdownlint-cli2@0.23.2 cspell@10.0.1
+        - command: npm install --global markdownlint-cli2@0.24.2 cspell@10.7.0
           user: "1000"
           env: [HTTP_PROXY, HTTPS_PROXY, NO_PROXY, http_proxy, https_proxy, no_proxy, NPM_CONFIG_PREFIX]
           description: Install Markdown and spelling linters
 
         - command: |
             set -eu
-            uv tool install ruff@0.16.2
+            uv tool install ruff@0.17.7
             uv tool install yamllint@1.38.0
           user: "1000"
           env: [HTTP_PROXY, HTTPS_PROXY, NO_PROXY, http_proxy, https_proxy, no_proxy]
@@ -185,6 +185,9 @@ capabilities:
   # MIGRATION NOTE: v2 agentInstructions landed in ../CLAUDE.md.
   - type: com.docker.sandbox/agent-context@2
     config:
+      # Straight into the profile. The default, progressive, leaves only a
+      # pointer there to a per-kit file the agent may never open.
+      delivery: inline
       content: |
         # OKF Wiki Maintainer
 

@@ -20,11 +20,6 @@
 #   AGENT_RUNTIME_PATHS space-separated files and directories of agent config,
 #                       searched for the forbidden ../okf spelling
 #   agent_checks        a function: the agent's own files and credential
-#   AGENT_PROFILE_ISSUE optional; set by the Claude Code and Codex files only.
-#                       While docker/sbx-releases#878 is open, the profile
-#                       checks (AGENT_INSTRUCTIONS carries the kit contract)
-#                       report `known` instead of BROKEN. Remove with the
-#                       workaround: see lat.md/upstream/sbx-releases-878.md, section "Disabled tests".
 #
 # POSIX sh, not bash: the guest shell is `sh`, so the `#!/bin/sh` shebang above
 # is what makes shellcheck reject a bashism here rather than leaving it to fail
@@ -39,24 +34,6 @@
 failures=0
 
 ok() { echo "ok $*"; }
-# Switched off for docker/sbx-releases#878 (see AGENT_PROFILE_ISSUE above):
-# a known failure is reported but not counted. Remove with the workaround.
-known() { echo "known $*"; }
-# A profile check that passes again while switched off: the upstream fix
-# may have landed, so say so loudly (still not a failure).
-profile_ok() {
-	ok "$*"
-	if [ -n "${AGENT_PROFILE_ISSUE:-}" ]; then
-		echo "NOTE: this profile check passes again, so ${AGENT_PROFILE_ISSUE} may be fixed: follow the Rollback section in lat.md/upstream/sbx-releases-878.md"
-	fi
-}
-profile_broken() {
-	if [ -n "${AGENT_PROFILE_ISSUE:-}" ]; then
-		known "$* (switched off: ${AGENT_PROFILE_ISSUE}, see lat.md/upstream/sbx-releases-878.md)"
-	else
-		broken "$*"
-	fi
-}
 broken() {
 	echo "BROKEN $*"
 	failures=$((failures + 1))
@@ -189,7 +166,7 @@ check okfctl
 
 # The okfctl every kit pins. tests/test_kits.py holds this to the recipes'
 # release URL, so a bump that misses one side fails offline first.
-EXPECTED_OKFCTL_VERSION=0.13.1
+EXPECTED_OKFCTL_VERSION=0.14.0
 if okfctl_version="$(okfctl version 2>&1 </dev/null)" &&
 	printf '%s\n' "${okfctl_version}" | grep -Fqw "${EXPECTED_OKFCTL_VERSION}"; then
 	ok "okfctl is ${EXPECTED_OKFCTL_VERSION}"
@@ -302,6 +279,31 @@ gate_case footnote-ref-repeat advise 0 '' 'A claim.[^a][^a]
 [^a]: One.'
 gate_case tag-hygiene advise 0 '' '' Fixture
 
+# The owner's .okf sidecar travels with the wiki, and okfctl lint reads its
+# lint_checks key. The optional check it can name only advises; a name okfctl
+# does not know stops lint, so the gate cannot run and must say why.
+# sidecar_case LINT_CHECKS EXIT PATTERN
+sidecar_case() {
+	bundle="$(mktemp -d)"
+	"${gate_dir}/init-okf.sh" "${bundle}" >/dev/null 2>&1
+	printf '# Change Log\n\n## 2026-11-29\n* **Creation**: Added [Alpha](/alpha.md) and [Beta](/beta.md).\n' \
+		>"${bundle}/log.md"
+	fixture_page "${bundle}/alpha.md" Alpha "" "See [Beta](/beta.md)."
+	fixture_page "${bundle}/beta.md" Beta
+	okfctl index build --no-ignore "${bundle}" >/dev/null 2>&1
+	printf 'lint_checks: %s\n' "$1" >"${bundle}/.okf"
+	gate_output="$("${gate_dir}/check-okf.sh" "${bundle}" 2>&1)"
+	gate_status=$?
+	if [ "${gate_status}" -eq "$2" ] && printf '%s\n' "${gate_output}" | grep -q "$3"; then
+		ok "with lint_checks: $1 in .okf, the gate exits $2"
+	else
+		broken "with lint_checks: $1 in .okf, the gate does not exit $2 with '$3' (exit ${gate_status}): ${gate_output}"
+	fi
+	rm -rf "${bundle}"
+}
+sidecar_case one-way-link 0 '^advise one-way-link:'
+sidecar_case unknown-check 2 'unknown lint check "unknown-check"'
+
 # A page whose type YAML reads as null is no concept: okfctl only warns and
 # leaves it out of the index, so the gate must fail on the guard's finding.
 bundle="$(mktemp -d)"
@@ -332,12 +334,10 @@ rm -rf "${bundle}"
 
 # Provenance: pages must be signed by the agent that wrote them.
 check_file "${AGENT_INSTRUCTIONS}"
-# Profile check: switched off for Claude Code and Codex while
-# docker/sbx-releases#878 is open (lat.md/upstream/sbx-releases-878.md, section "Disabled tests").
 if grep -q "generated: { by: ${AGENT_NAME}/" "${AGENT_INSTRUCTIONS}" 2>/dev/null; then
-	profile_ok "the instructions sign pages as ${AGENT_NAME}/"
+	ok "the instructions sign pages as ${AGENT_NAME}/"
 else
-	profile_broken "the instructions do not sign pages as ${AGENT_NAME}/: ${AGENT_INSTRUCTIONS}"
+	broken "the instructions do not sign pages as ${AGENT_NAME}/: ${AGENT_INSTRUCTIONS}"
 fi
 
 # shellcheck disable=SC2086 # AGENT_RUNTIME_PATHS is a deliberate word list

@@ -32,8 +32,6 @@ The run lock is taken with `survive_exec`, so the replacement process inherits t
 
 So an `-o` a compile would refuse, such as a wiki of another OKF version, is refused here too (see [[workbench#Output adoption]]). [[src/md2okf/cli.py#_print_dry_run]] needs no `sbx`, takes no lock and starts nothing paid. It shows the `sbx run` line unconditionally, because whether the sandbox would be reused is a live decision that would mean querying `sbx`. That line comes from the same builder `create` runs (see [[sandbox#Launch]]). It shows only the first iteration's agent command, since how many iterations run is what compiling decides.
 
-The kit contract that the [[sbx-releases-878#Workaround]] injects into that command is printed as a length placeholder; every other argument is printed in full.
-
 ## Exit codes
 
 Exit 0 means every document compiled, 1 means a failure after work started, and 2 means a refusal before any work started.

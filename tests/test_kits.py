@@ -311,6 +311,14 @@ def test_every_descriptor_pins_one_frontend_and_schema_3(agent):
     assert '\nschemaVersion: "3"\n' in _descriptor(agent)
 
 
+@pytest.mark.parametrize("agent", sorted(_RUNTIME_PROFILES))
+def test_every_mixin_delivers_its_instructions_inline(agent):
+    """Leaving `delivery` out is valid, but then the contract never reaches the agent's profile."""
+    entry = _descriptor(agent).split("- type: com.docker.sandbox/agent-context@2\n", 1)[1]
+    config = entry.split("content: |\n", 1)[0]
+    assert "delivery: inline" in [line.strip() for line in config.splitlines()]
+
+
 @pytest.mark.parametrize("agent", _KITS)
 def test_no_descriptor_references_an_arg(agent):
     """Placeholders are found by text search, comments included, and no kit declares an arg."""
@@ -352,7 +360,7 @@ def _recipe(agent: str) -> str:
     return (_kit(agent) / f"md2okf-{agent}.dockerfile").read_text(encoding="utf-8")
 
 
-# The okfctl release each recipe downloads, e.g. ".../download/v0.13.1/okfctl_0.13.1_linux_${TARGETARCH}.tar.gz".
+# The okfctl release each recipe downloads, e.g. ".../download/v0.14.0/okfctl_0.14.0_linux_${TARGETARCH}.tar.gz".
 _OKFCTL_URL = re.compile(
     r"https://github\.com/cwest/okfctl/releases/download/v(?P<tag>[0-9.]+)/okfctl_(?P<version>[0-9.]+)_linux_\$\{TARGETARCH\}\.tar\.gz"
 )

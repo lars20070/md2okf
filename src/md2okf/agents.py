@@ -15,7 +15,7 @@ from collections.abc import Callable
 from dataclasses import dataclass
 from pathlib import Path
 
-from md2okf import resources, sandbox
+from md2okf import sandbox
 from md2okf.protocols import EventProtocol
 from md2okf.protocols import claude as claude_protocol
 from md2okf.protocols import codex as codex_protocol
@@ -159,70 +159,6 @@ def _claude_check_credentials(name: str) -> str | None:
 CLAUDE_WORKLOAD = "docker.io/sbx/claude@sha256:a91195e9e3b6f316fda9afd5228b26d65abd486dc6e627682c2aabbd59747886"
 CODEX_WORKLOAD = "docker.io/sbx/codex@sha256:eb621d203636085c03be079c27439c805c8e46927c27f5daf6210ed8e6c62cd8"
 
-# --- Workaround for docker/sbx-releases#878 -------------------------------------
-#
-# sbx 0.54.0 puts a mixin's agent-context@2 body in a per-kit file behind a
-# "read only when relevant" pointer, not in the agent's profile, so Claude
-# Code and Codex would compile without the authoring contract. Until a fixed
-# sbx ships `delivery: inline`, every compile turn hands the agent the kit's
-# own body through the agent's instruction channel. Revert by the Rollback
-# section in lat.md/upstream/sbx-releases-878.md.
-# @lat: [[sbx-releases-878#Workaround]]
-
-_INSTRUCTIONS_PLACEHOLDER = "<md2okf instructions: {n} characters>"
-_CODEX_INSTRUCTIONS_KEY = "developer_instructions="
-
-
-def _toml_string(text: str) -> str:
-    r"""`text` as a TOML basic string, for Codex's `-c key=value` override.
-
-    Escapes the backslash, the quote and every control character TOML forbids
-    raw (U+0000-U+001F but tab, and U+007F) as \uXXXX. Everything else stays
-    literal UTF-8: `json.dumps` would write astral characters as surrogate
-    pairs, which TOML rejects.
-    """
-    out = []
-    for char in text:
-        if char in ('"', "\\"):
-            out.append("\\" + char)
-        elif (ord(char) < 0x20 and char != "\t") or ord(char) == 0x7F:
-            out.append(f"\\u{ord(char):04X}")
-        else:
-            out.append(char)
-    return '"' + "".join(out) + '"'
-
-
-def _claude_workaround_args() -> list[str]:
-    """Claude Code reads the contract from its system prompt (sbx-releases#878 workaround)."""
-    return ["--append-system-prompt", resources.kit_instructions("claude")]
-
-
-def _codex_workaround_args() -> list[str]:
-    """Codex reads the contract as developer instructions (sbx-releases#878 workaround)."""
-    return ["-c", _CODEX_INSTRUCTIONS_KEY + _toml_string(resources.kit_instructions("codex"))]
-
-
-def abbreviate(argv: list[str]) -> list[str]:
-    """`argv` with the injected contract shortened, for --dry-run's printout only.
-
-    Shortens exactly the two values the workaround helpers inject -- the
-    argument after `--append-system-prompt`, and a `-c developer_instructions=`
-    override -- so every other argument, the prompt included, is printed as it
-    would run.
-    """
-    shown = []
-    for i, arg in enumerate(argv):
-        previous = argv[i - 1] if i else ""
-        if previous == "--append-system-prompt":
-            shown.append(_INSTRUCTIONS_PLACEHOLDER.format(n=len(arg)))
-        elif previous == "-c" and arg.startswith(_CODEX_INSTRUCTIONS_KEY):
-            value = arg[len(_CODEX_INSTRUCTIONS_KEY) :]
-            shown.append(_CODEX_INSTRUCTIONS_KEY + _INSTRUCTIONS_PLACEHOLDER.format(n=len(value)))
-        else:
-            shown.append(arg)
-    return shown
-
-
 PI = Agent(
     name="pi",
     # --no-mcp: no MCP servers, so not the kit's GitHub one, which a compile
@@ -255,7 +191,6 @@ CLAUDE = Agent(
         "--permission-mode",
         "bypassPermissions",
         "--strict-mcp-config",
-        *_claude_workaround_args(),
         prompt,
     ],
     interactive_args=("claude", "--permission-mode", "bypassPermissions"),
@@ -329,7 +264,6 @@ CODEX = Agent(
         "--dangerously-bypass-approvals-and-sandbox",
         "-c",
         "mcp_servers.mcp-gateway.enabled=false",
-        *_codex_workaround_args(),
         prompt,
     ],
     interactive_args=("codex", "--dangerously-bypass-approvals-and-sandbox"),

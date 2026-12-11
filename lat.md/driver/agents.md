@@ -26,8 +26,6 @@ A compile turn starts the agent with no MCP servers, because a compile uses none
 
 Pi gets `--no-mcp` and drops its `tool_search` loader. Claude Code gets `--strict-mcp-config` with no config, which excludes both the workload's gateway and any claude.ai connectors. Codex gets a `-c` override disabling the workload's gateway; an empty `mcp_servers` table was measured not to remove it. Interactive sessions keep MCP. Removing MCP tools does not remove GitHub access: a bound `github` secret still reaches `gh` and `git` through the shell.
 
-While docker/sbx-releases#878 is open, the Claude Code and Codex compile argv also carry the kit's authoring contract, as `--append-system-prompt` and `-c developer_instructions=` respectively (see [[sbx-releases-878#Workaround]]).
-
 ## Workspace root rule
 
 Every first-turn prompt ends with [[src/md2okf/agents.py#WORKSPACE_ROOT_RULE]], telling the agent it is already in the wiki and must never create an `okf/` child directory.

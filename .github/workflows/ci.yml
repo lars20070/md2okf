@@ -163,7 +163,7 @@ jobs:
           set -euo pipefail
           sbx_version="$(<SBX_VERSION)"
           archive=/tmp/DockerSandboxes-linux.tar.gz
-          expected_sha256=eded29017121a857c98d4a91cad593f6a9e00f4010e830679bd385f4a5edba4d
+          expected_sha256=4fae2e0517af832b9a202ca1d26fa59292ee58be312559cc9b2225e29b455ed8
           curl -fsSL \
             "https://github.com/docker/sbx-releases/releases/download/v${sbx_version}/DockerSandboxes-linux.tar.gz" \
             -o "${archive}"
@@ -178,14 +178,14 @@ jobs:
           actual="$(sbx version | grep -m1 -oE '[0-9]+\.[0-9]+\.[0-9]+')"
           test "${actual}" = "${expected}"
 
-      # kit-tck from the spec release sbx 0.54.0 bundles (v3.0.0-m.12),
+      # kit-tck from the spec release sbx 0.56.0 bundles (v3.0.0-m.13),
       # verified by checksum.
       - name: Install kit-tck
         run: |
           set -euo pipefail
-          tck_version=3.0.0-m.12
+          tck_version=3.0.0-m.13
           archive=/tmp/kit-tck.tar.gz
-          expected_sha256=473b72d7bb48b11987250493e9b47fb2c616de601777e139191a86fc5e962f21
+          expected_sha256=9aaf699a662e55c35a2930dd4778a7f4e2317b563d64cc9d21622e6bac6f744c
           base="https://github.com/docker/sandbox-kit-spec/releases/download/v${tck_version}"
           curl -fsSL "${base}/kit-tck_${tck_version}_linux_amd64.tar.gz" -o "${archive}"
           echo "${expected_sha256}  ${archive}" | sha256sum --check -

@@ -85,7 +85,8 @@ data, the frontmatter and provenance rules, the index and log rules — is this
 kit's `agent-context@2` body, in `md2okf-codex.yaml`, which sbx joins to the
 workload's own generic notes in that file. The workload offers the guidance as
 both `agent-context@1` and `@2`, and the two cannot compose, so declaring `@2`
-here selects its `@2` profile.
+here selects its `@2` profile. The entry sets `delivery: inline`: by default sbx
+puts a mixin's body in a separate file and only a pointer to it in the profile.
 
 The procedures are skills in `files/skills/`: `compile-okf` and `curate-okf`,
 ported from the Pi kit, and `inspect-md`, `inspect-okf`, `merkle-okf` and
