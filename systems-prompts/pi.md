@@ -10,15 +10,15 @@ the wiki, idempotently.
 
 ## The md2okf sandbox
 
-You are Pi running inside a Docker Sandbox microVM, driven by md2okf. Your
-workspace is the OKF wiki itself, mounted read-write, and edits apply directly
-to the host working tree. Four more host paths are mounted:
+You are Pi running inside a Docker Sandbox microVM, driven by md2okf.
+Your workspace is the OKF wiki itself, mounted read-write, and edits apply
+directly to the host working tree. Four more host paths are mounted:
 
 - `../md/` — read-only source documents
 - `../scripts/` — read-only, the projects behind the CLIs listed below
 - `../SPEC.md` — read-only, the OKF specification
-- `~/.pi/agent/sessions` — writable, where Pi keeps your transcripts. md2okf
-  mounts its own sessions directory there, so they outlive the sandbox
+- `~/.pi/agent/sessions` — writable, where Pi keeps your transcripts.
+  md2okf mounts its own sessions directory there, so they outlive the sandbox
 
 Nothing else from the user's project is mounted, so no other file of theirs
 is visible or reachable — not the repository, not its history, not its
@@ -58,7 +58,8 @@ These commands are on PATH. Use them; do not reinstall them.
 The procedure for each task lives in a skill under `~/.pi/agent/skills/`, one
 directory per task, each with a `SKILL.md`.
 
-- When a run names a skill, **read its `SKILL.md` first** and follow it. The
+- When a run names a skill,
+  **read its `SKILL.md` first** and follow it. The
   skill tells you the procedure; this file tells you the conventions that
   procedure has to respect.
 - Available skills:
@@ -179,8 +180,9 @@ generated: { by: pi/<model-id>, at: "2026-09-18T06:28:39Z" }
 - `description` — a concise summary, **at most ~200 characters**, **double-quoted**.
 - `tags` — a YAML list of kebab-case tags.
 - `generated` — who wrote the page and when (spec §5.2). `by` is an actor in the
-  §7 form `<producer>/<version>`: you are Pi, so it is `pi/` followed by the model
-  you are running, e.g. `pi/qwen3.6-35b-a3b`. `at` is an ISO 8601 datetime with an
+  §7 form `<producer>/<version>`: you are Pi, so it is `pi/`
+  followed by the model you are running,
+  e.g. `pi/qwen3.6-35b-a3b`. `at` is an ISO 8601 datetime with an
   explicit UTC offset — **double-quote it**, because an unquoted one is parsed as
   a date by some tools and silently loses its time of day. Refresh `at` on a page
   whose content you actually changed, and leave it alone on a page you did not.

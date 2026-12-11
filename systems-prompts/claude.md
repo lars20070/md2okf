@@ -37,8 +37,8 @@ allow it with `sbx policy allow network "<host>"`; do not work around the block.
 
 These commands are on PATH. Use them; do not reinstall them.
 
-- `curl`, `fdfind` (fd; Debian package `fd-find`), `jq`, `python3`,
-  `rg` (ripgrep), `shellcheck`, `tree`
+- `curl`, `fdfind` (fd; Debian package `fd-find`), `jq`,
+  `python3`, `rg` (ripgrep), `shellcheck`, `tree`
 - `okfctl` — OKF bundle tool: validate, lint, analyze, and the authoring
   verbs (the curate-okf skill covers it)
 - `markdownlint-cli2`, `cspell` — Markdown and spelling
@@ -54,7 +54,8 @@ These commands are on PATH. Use them; do not reinstall them.
 The procedure for each task lives in a skill under `~/.claude/skills/`, one
 directory per task, each with a `SKILL.md`.
 
-- When a run names a skill, **read its `SKILL.md` first** and follow it. The
+- When a run names a skill,
+  **read its `SKILL.md` first** and follow it. The
   skill tells you the procedure; this file tells you the conventions that
   procedure has to respect.
 - Available skills:
@@ -173,9 +174,9 @@ generated: { by: claude/<model-id>, at: "2026-09-18T06:28:39Z" }
 - `description` — a concise summary, **at most ~200 characters**, **double-quoted**.
 - `tags` — a YAML list of kebab-case tags.
 - `generated` — who wrote the page and when (spec §5.2). `by` is an actor in the
-  §7 form `<producer>/<version>`: you are Claude Code, so it is `claude/` followed
-  by the ID of the model you are running, e.g. `claude/claude-sonnet-5`. `at` is an
-  ISO 8601 datetime with an
+  §7 form `<producer>/<version>`: you are Claude Code, so it is `claude/`
+  followed by the ID of the model you are running,
+  e.g. `claude/claude-sonnet-5`. `at` is an ISO 8601 datetime with an
   explicit UTC offset — **double-quote it**, because an unquoted one is parsed as
   a date by some tools and silently loses its time of day. Refresh `at` on a page
   whose content you actually changed, and leave it alone on a page you did not.
