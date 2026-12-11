@@ -50,7 +50,7 @@ These commands are on PATH. Use them; do not reinstall them.
 The procedure for each task lives in a skill under `~/.agents/skills/`, one
 directory per task, each with a `SKILL.md`.
 
-- When a run names a skill (for example `$compile-okf`),
+- When a run names a skill,
   **read its `SKILL.md` first** and follow it. The
   skill tells you the procedure; this file tells you the conventions that
   procedure has to respect.

@@ -44,14 +44,6 @@ These commands are on PATH. Use them; do not reinstall them.
 - `sizeokf` — Markdown content word counts, excluding frontmatter
 - `merkleokf` — wiki Merkle hash tree, for change detection
 - `mq` — jq-like query/filter tool for Markdown (<https://mqlang.org>)
-- GitHub: in an interactive session the `github` MCP server is
-  configured, but its tools are deferred, so they are not declared until
-  you load them. Call `tool_search` with what you need, then call the
-  `mcp__github__*` tools it loads. A compile run starts Pi with
-  `--no-mcp`, so it has neither those tools nor `tool_search`. `gh`, and
-  `git` over HTTPS, carry the sandbox's GitHub credential whenever one is
-  bound, in every run, so treat them like any other tool with reach
-  beyond the wiki.
 
 ## Your task arrives as a skill
 
@@ -70,8 +62,6 @@ directory per task, each with a `SKILL.md`.
   - `size-okf` — measure how much prose a page or category holds.
   - `merkle-okf` — confirm which pages a run actually changed.
   - `curate-okf` — check the wiki with `okfctl`, and maintain nodes and indexes.
-  - `context7-docs` — fetch current library/framework docs via Context7 (installed
-    with `@upstash/context7-pi`; use before relying on training data for APIs).
 - Tool skills (`inspect-md`, `inspect-okf`, `size-okf`, `merkle-okf`,
   `curate-okf`) are read **when the work calls for them**, not only when a run
   names one.
