@@ -33,7 +33,7 @@ allow it with `sbx policy allow network "<host>"`; do not work around the block.
 
 These commands are on PATH. Use them; do not reinstall them.
 
-- `curl`, `fd` (also on PATH as `fdfind`, Ubuntu's name for it), `jq`,
+- `curl`, `fdfind` (fd; Debian package `fd-find`), `jq`,
   `python3`, `rg` (ripgrep), `shellcheck`, `tree`
 - `okfctl` — OKF bundle tool: validate, lint, analyze, and the authoring
   verbs (the curate-okf skill covers it)
