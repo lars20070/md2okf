@@ -9,7 +9,8 @@
 
 Decisions already made with the user:
 - **Scope:** rewrite the template, plus small matching edits to the `compile-okf` skill in all three kits, so that nothing contradicts.
-- **Provenance:** add `sources` whenever possible. The entries are the **primary sources** a document under `../md/` names, never that document itself. Bundles are distributed without `../md/`, so no page refers to it anywhere: not in prose, not in `sources`, not in any path field. An example from `md/GoogleStyleGuide-abridged.md`: its frontmatter `resource: https://developers.google.com/style` and its 17 `*Source: <url>*` section lines are primary sources; the file `md/GoogleStyleGuide-abridged.md` is not.
+- **Provenance:** add `sources` whenever possible. The entries are the **primary sources** a document under `../md/` names, never that document itself. Bundles are distributed without `../md/`, so no page refers to it anywhere: not in prose, not in `sources`, not in any path field.
+- **No specific source document in the template.** The contents of `md/` change often, so the template's examples stay generic (`example.com`, "a line that names where a section comes from") and name no file under `md/`.
 
 ### What happens to each review finding
 
@@ -169,9 +170,9 @@ tags:
   - example-tag
 generated: { by: {{ producer }}/<model-id>, at: "2026-09-18T06:28:39Z" }
 sources:
-  - id: style-guide-highlights
-    resource: https://example.com/style/highlights
-    title: "Style guide: Highlights"
+  - id: example-article
+    resource: https://example.com/article
+    title: "Example Article"
 ---
 ```
 
@@ -208,9 +209,8 @@ prose, in a `sources` entry or in any other path field.
 
 - A primary source is a work the document says its text comes from, or cites
   for a claim. Examples: the document's own frontmatter `resource` or
-  `sources`, a line such as `*Source: <url>*` that names a section's origin,
-  a citation, a footnote. An ordinary link in the prose is a link, not a
-  source.
+  `sources`, a line that names where a section comes from, a citation, a
+  footnote. An ordinary link in the prose is a link, not a source.
 - Give every page one `sources` entry for each primary source its content
   comes from:
   - `id`: kebab-case, stable once written;
@@ -340,5 +340,6 @@ The files are `kits/md2okf-pi/files/home/.pi/agent/skills/compile-okf/SKILL.md`,
 5. **Run a live check before finishing.** okfctl is not installed in this dev sandbox, so it can only run where okfctl is. This step is required, not optional:
    - `make test-sandbox AGENT=pi`, then a cheap smoke compile `uv run md2okf -o "$(mktemp -d)" tests/fixtures/smoke.md`. Confirm that the final message follows the new format, that the log has a UTC-dated entry, and that no page names `../md/` or `md/` (check with `rg -n 'md/' <out>`).
    - Pass a citation-string `resource` (a source without a URL) through `check-okf.sh`. If okfctl treats it as a path and reports `broken-link` or similar, narrow the Provenance rule to URL-only `resource`, and drop the "citation as the document writes it" fallback.
-   - Optionally, compile one section of `md/GoogleStyleGuide-abridged.md` and confirm that its `*Source: <url>*` lines end up as `sources` entries.
-6. Never commit. Stage the changes and draft a commit message for the user.
+   - Optionally, compile a source document from `md/` that names its own origins, and confirm that those origins end up as `sources` entries.
+6. `rg -n 'GoogleStyleGuide|developers.google' templates/ kits/*/files kits/*/*.yaml` must find nothing that this change added.
+7. Never commit. Stage the changes and draft a commit message for the user.
