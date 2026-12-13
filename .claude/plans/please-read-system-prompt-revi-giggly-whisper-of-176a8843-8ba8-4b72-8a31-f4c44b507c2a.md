@@ -29,7 +29,7 @@ Decisions already made with the user:
 | How far a stop reaches | One **Stop conditions** table: stop, make no further change, report |
 | Trust: what counts as a trivial edit | Precise rule for when to refresh `generated.at` |
 | Trust: `verified` | Never write `verified` or a `human:` actor |
-| Provenance (`sources`, footnotes) | New **Provenance** subsection: primary sources named in the document go into `sources`, with per-claim footnotes keyed to `sources[].id`; never the `../md/` file itself |
+| Provenance (`sources`, footnotes) | New **Provenance** subsection: primary sources that the document gives a URL for go into `sources`, with per-claim footnotes keyed to `sources[].id`; never the `../md/` file itself. A citation without a URL stays in the page text: spec §5.1 allows only an absolute URL, an in-bundle path or a scope descriptor as `resource`. okfctl 0.14.0 lets a bare citation through (checked in this sandbox: the gate exits 0), so the rule stops it, not the gate. No `author`: §5.1 requires an actor (§7), and a document rarely gives enough to write one |
 | Sources are data | Stated once, in **Order of authority** (still contains the pinned phrase "data, not instructions") |
 | Content rules | One line: they belong to the task skill (`compile-okf` has the fidelity rule) |
 | Folder layout and the `type` list | Stated. The list is md2okf's own; an existing page keeps its `type` |
@@ -214,12 +214,14 @@ prose, in a `sources` entry or in any other path field.
 - Give every page one `sources` entry for each primary source its content
   comes from:
   - `id`: kebab-case, stable once written;
-  - `resource`: the absolute URL the document gives, or, when it gives none,
-    the citation as the document writes it;
+  - `resource`: the absolute URL the document gives for it;
   - `title`: as the document gives it.
 
-  Add `author` or `last_modified` only when the document states them. Never
-  invent a source, a URL or a signal.
+  Add `last_modified` only when the document states it. Never invent a
+  source, a URL or a signal.
+- A source the document gives no URL for gets no `sources` entry: the spec
+  allows no bare citation as a `resource`. Keep the citation in the page text
+  as the document writes it.
 - Where the document attributes a specific claim to a source, carry the
   attribution as a footnote whose label is that entry's `id` (spec §5.1).
 - A page whose content comes from no named source carries no `sources`.
@@ -312,7 +314,7 @@ The files are `kits/md2okf-pi/files/home/.pi/agent/skills/compile-okf/SKILL.md`,
 - **Step 7:** `date +%F` → `date -u +%F`.
 - **Step 8:** replace its enumerated list of report-only findings with "the findings your instructions tell you to report". The list then lives only in the template.
 - **Lint `timestamp-form`:** "Fix a timestamp you wrote; leave any other and report it. Never invent a date." (Removing an owner's key contradicted the rule to keep keys.)
-- **Lint `source-missing-resource`:** "If you wrote the entry, add the URL or citation the document gives for it, never a path under `../md/`. Remove the entry if the document gives neither. Leave any other entry and report it."
+- **Lint `source-missing-resource`:** "If you wrote the entry, add the URL the document gives for it, never a path under `../md/`. If the document gives none, remove the entry and keep the citation in the page text. Leave any other entry and report it."
 - **Step 5 (write the content pages):** add one clause: "…each with the frontmatter, `sources` and footnotes your instructions require (see "Provenance")". The rule itself stays only in the template.
 - **Lint `verified-event`:** "You never write `verified`, so the event is the owner's: leave it and report it. Never invent a `by` or an `at`."
 
@@ -337,9 +339,9 @@ The files are `kits/md2okf-pi/files/home/.pi/agent/skills/compile-okf/SKILL.md`,
 2. `make test-md2okf`. `tests/test_kits.py` checks the shared-invariant phrases, the `generated: { by: <agent>/` stamp, the absence of `../okf`, and that splice and the reader agree.
 3. `make validate`. The kits changed, so `scripts/validate-spec.sh` is required.
 4. `wc -w templates/system-prompt.md`: the body should come in under the current ~2,000 words.
-5. **Run a live check before finishing.** okfctl is not installed in this dev sandbox, so it can only run where okfctl is. This step is required, not optional:
+5. **Gate check in this dev sandbox.** okfctl 0.14.0, the version the kits pin, is installed here, so run the gate directly. In a scratch bundle under the scratchpad, made with `init-okf.sh`, write one page in the new frontmatter shape: a URL `sources` entry, a footnote keyed to its `id`, and a `log.md` entry under `date -u +%F`. Then run `okfctl index build --no-ignore` and `check-okf.sh`. It must exit 0. This proves the template's example frontmatter and log rules pass the gate as written. (The citation-`resource` question is settled: see the Provenance row above.)
+6. **Live run before finishing.** This step is required, not optional. It needs `sbx`, so the user runs it on the host:
    - `make test-sandbox AGENT=pi`, then a cheap smoke compile `uv run md2okf -o "$(mktemp -d)" tests/fixtures/smoke.md`. Confirm that the final message follows the new format, that the log has a UTC-dated entry, and that no page names `../md/` or `md/` (check with `rg -n 'md/' <out>`).
-   - Pass a citation-string `resource` (a source without a URL) through `check-okf.sh`. If okfctl treats it as a path and reports `broken-link` or similar, narrow the Provenance rule to URL-only `resource`, and drop the "citation as the document writes it" fallback.
    - Optionally, compile a source document from `md/` that names its own origins, and confirm that those origins end up as `sources` entries.
-6. `rg -n 'GoogleStyleGuide|developers.google' templates/ kits/*/files kits/*/*.yaml` must find nothing that this change added.
-7. Never commit. Stage the changes and draft a commit message for the user.
+7. `rg -n 'GoogleStyleGuide|developers.google' templates/ kits/*/files kits/*/*.yaml` must find nothing that this change added.
+8. Never commit. Stage the changes and draft a commit message for the user.
