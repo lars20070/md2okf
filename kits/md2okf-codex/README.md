@@ -87,6 +87,8 @@ workload's own generic notes in that file. The workload offers the guidance as
 both `agent-context@1` and `@2`, and the two cannot compose, so declaring `@2`
 here selects its `@2` profile. The entry sets `delivery: inline`: by default sbx
 puts a mixin's body in a separate file and only a pointer to it in the profile.
+The body is rendered from `templates/system-prompt.md`, like Pi's `AGENTS.md`:
+edit the template and run `make prompts` rather than editing `md2okf-codex.yaml`.
 
 The procedures are skills in `files/skills/`: `compile-okf` and `curate-okf`,
 ported from the Pi kit, and `inspect-md`, `inspect-okf`, `merkle-okf` and

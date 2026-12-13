@@ -1,5 +1,6 @@
 ---
-# Render the Markdown body once per preset with Jinja2.
+# Rendered once per preset into the three kits by scripts/render-prompts.py
+# (`make prompts`); `make lint` fails while a kit is stale.
 presets:
   - producer: claude
     agent_name: Claude Code

@@ -6,7 +6,7 @@ How md2okf is linted, tested, packaged and released, and how this knowledge grap
 
 `make` is the task runner for every gate. Each target drives its checks from `git ls-files`, so a new file is covered as soon as it is tracked, and not before.
 
-`make lint` runs markdownlint, `jq`, yamllint, shellcheck, cspell, ruff once per uv project, and `lat check` on this graph. It also checks that `VERSION` matches the latest `CHANGELOG.md` release and every subproject's declared version. The linters run through `npx` or `uv tool run` with pinned versions, so only markdownlint needs a local install. [[Makefile]] documents each exclusion beside the rule.
+`make lint` runs markdownlint, `jq`, yamllint, shellcheck, cspell, ruff once per uv project, and `lat check` on this graph. It also checks that `VERSION` matches the latest `CHANGELOG.md` release and every subproject's declared version, and that every kit carries the instructions the template renders (see [[lat.md/kits#Instructions source]]). The linters run through `npx` or `uv tool run` with pinned versions, so only markdownlint needs a local install. [[Makefile]] documents each exclusion beside the rule.
 
 On Linux, `make` exports `UV_PROJECT_ENVIRONMENT=.venv-linux`. A development sandbox shares the tree with a macOS host, and a venv is not portable across platforms. The value stays relative so each of the seven uv projects gets its own environment, where an absolute path would merge them into one and break the zero-overlap rule.
 

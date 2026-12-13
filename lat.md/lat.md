@@ -43,5 +43,6 @@ The repository holds seven independent uv projects that share no code, plus the 
 - Each project has its own lockfile, ruff config and tests. Under the zero-overlap rule nothing is imported across projects, even where two carry near-identical code.
 - `md/` holds the tracked source documents. `okf/` is the generated wiki and is gitignored in full.
 - `kits/` holds one sbx kit per agent; see [[lat.md/kits]].
+- `templates/` holds the one source of the agents' instructions, which [[scripts/render-prompts.py]] renders into the kits; see [[lat.md/kits#Instructions source]].
 
 User-facing reference lives in [[docs/architecture.md]], [[docs/usage.md]] and [[docs/configuration.md]]. Contributor rules live in [[AGENTS.md]] and [[CONTRIBUTING.md]].

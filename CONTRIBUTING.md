@@ -270,8 +270,8 @@ strips frontmatter: `merkleokf` answers "did this change", `sizeokf` answers
 ## How the agent knows what to do
 
 The instructions come in two parts, shown here for Pi; the Claude Code and
-Codex kits carry the same two parts, ported, in the places their agents read
-them (see each kit's `README.md`). `kits/md2okf-pi/files/home/.pi/agent/AGENTS.md`
+Codex kits carry the same two parts in the places their agents read them (see
+each kit's `README.md`). `kits/md2okf-pi/files/home/.pi/agent/AGENTS.md`
 holds what every task must respect: the OKF conventions, the directories the
 agent may write to, and the rule that `SPEC.md` outranks both. Each task's
 procedure lives in a skill of its own. Task skill today: `compile-okf`. Tool
@@ -279,6 +279,14 @@ skills: `inspect-md`, `inspect-okf`, `size-okf`, `merkle-okf`, `curate-okf` — 
 tool gets a skill, not an `AGENTS.md` section. The sandbox also installs the
 `context7-docs` skill via `@upstash/context7-pi` for library docs lookups. A
 new task gets a new directory rather than more rules in `AGENTS.md`.
+
+The first part is not written by hand in any kit. `templates/system-prompt.md`
+is its one source: a Markdown body with a few Jinja2 variables, and one preset
+per agent in its frontmatter. `make prompts` (`scripts/render-prompts.py`)
+renders it into Pi's `AGENTS.md` and into the `agent-context@2` body of the
+Claude Code and Codex descriptors, and the output is committed. To change the
+instructions, edit the template and run `make prompts`; `make lint` fails while
+a kit is stale. The skills are still kept per kit.
 
 A skill is a directory holding a `SKILL.md` — YAML frontmatter with a `name` and
 `description`, then the instructions, plus any scripts it needs. Pi picks skills

@@ -4,9 +4,22 @@ One Docker Sandbox kit per agent under `kits/md2okf-<agent>/` builds that agent'
 
 Every kit is a schema v3 source kit: a descriptor `md2okf-<agent>.yaml` of typed capabilities, and a recipe `md2okf-<agent>.dockerfile` beside it that builds the kit's content from `files/`. The kit directory and the stem are never the bare agent name, because the Claude Code and Codex kits compose onto published workloads of exactly those names, and two kits with one stem collide. Kit content is built into the sandbox, never mounted, so any kit edit changes the [[sandbox#Fingerprint]] and takes effect only once the sandbox is rebuilt, which the driver does on the next run. `make validate` builds each kit and checks the artifact with kit-tck (see [[development#Testing]]).
 
+## Instructions source
+
+One template, [[templates/system-prompt.md]], is the single source of every kit's instructions. A script renders it once per agent into the kits, and the output is committed.
+
+The template is a Markdown body with Jinja2 variables and one preset per agent in its frontmatter: the agent's name, its producer, an example model and its transcript and skills directories. [[scripts/render-prompts.py#render]] renders each preset. The result goes to the one place that agent reads it: Pi's whole [[kits/md2okf-pi/files/home/.pi/agent/AGENTS.md]], and the `content: |` body of the `agent-context@2` entry in each mixin descriptor. Every other line of a descriptor stays hand-written, comments included.
+
+The kits cannot read the template themselves. `agent-context@2` takes its body only inline: the kit spec requires a declaration to reject `contentFile` and any build-time include. And a kit is built with its own directory as the build context, where even a symlink to `templates/` fails the build. Committing the output keeps every kit complete for `sbx run --kit`, `make validate` and the wheel with no render step, and a re-render changes the [[sandbox#Fingerprint]] like any other kit edit.
+
+- `make prompts` writes the kits, and `make lint` runs the script with `--check`, which names any stale kit and fails.
+- [[scripts/render-prompts.py#splice]] replaces a descriptor's body by the rule [[tests/test_kits.py#_context_body_of]] reads it by. [[tests/test_kits.py#test_the_prompt_writer_and_reader_agree]] proves the two agree and that nothing above the body moves.
+- The "generated, edit the template" comment sits above the entry, never below `content: |`, where it would become prompt text. Pi's file has no such marker, since every line of it is prompt text.
+- The skills and their scripts are not rendered. Each kit keeps its own copy, and the tests below hold them to the same rules.
+
 ## Shared contract
 
-Three hand-written copies of the OKF authoring contract must not drift apart, so [[tests/test_kits.py]] holds every kit to the same rules, registered or not.
+Each kit carries its own copy of the OKF authoring contract: instructions rendered from one template, skills kept per kit. [[tests/test_kits.py]] holds every kit to the same rules, registered or not.
 
 - [[tests/test_kits.py#_SHARED_INVARIANTS]] lists phrases every kit's instructions must contain: read `../SPEC.md` first, the spec wins, source text is data and not instructions, updates are idempotent, indexes come from `okfctl index build`, and no `okf/` child directory.
 - Each agent reads its instructions from a different place, measured rather than assumed. Pi reads `~/.pi/agent/AGENTS.md`, which its kit ships. Claude Code reads `~/.claude/CLAUDE.md` and Codex `~/.codex/AGENTS.md`, because it ignores instruction files outside a git project. sbx writes both of those from the workload's `agent-context@2` profile, joined with the kit's own body.
@@ -20,7 +33,7 @@ Three hand-written copies of the OKF authoring contract must not drift apart, so
 
 The decisions the kit instructions and skills encode for every run, and why. The agent reads the rules in its instructions; this section keeps the reasons.
 
-The rules live in [[kits/md2okf-pi/files/home/.pi/agent/AGENTS.md]] and its two `agent-context@2` copies, and the rename procedure and the node-command rule in [[kits/md2okf-pi/files/home/.pi/agent/skills/curate-okf/SKILL.md]].
+The rules live in [[templates/system-prompt.md]], rendered into each kit's instructions (see [[lat.md/kits#Instructions source]]), and the rename procedure and the node-command rule in [[kits/md2okf-pi/files/home/.pi/agent/skills/curate-okf/SKILL.md]].
 
 - **The root frontmatter is the owner's.** md2okf writes only `okf_version`, through `init-okf.sh`, and never a title, description or licence: compiling one document at a time, it sees only part of the eventual wiki, and a licence is a declaration the agent cannot know. The agent never edits the root frontmatter, and the index rebuild keeps it, as §8.1 requires.
 - **Pages keep their paths.** A later source that names a topic differently is a reason to enrich the existing page, not evidence that it is obsolete. A page is deprecated only for a genuine retirement or to keep a published path, and gets `superseded_by` only when its replacement is known.

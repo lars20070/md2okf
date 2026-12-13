@@ -4,8 +4,9 @@
 > repository (e.g. Claude Code) — how to build, lint, and validate it. They are
 > not Pi's task instructions. Pi runs inside the sandbox with `okf/` as its
 > workspace and cannot read this repository-level file; if you are Pi, your
-> role and rules live in your own agent config (`~/.pi/agent/AGENTS.md`, authored
-> from `kits/md2okf-pi/files/home/.pi/agent/AGENTS.md`) — nothing here changes that.
+> role and rules live in your own agent config (`~/.pi/agent/AGENTS.md`, shipped
+> as `kits/md2okf-pi/files/home/.pi/agent/AGENTS.md` and generated from
+> `templates/system-prompt.md`) — nothing here changes that.
 > Host MCP (Context7 / GitHub in `.mcp.json`) is for Cursor/Claude on the host
 > only. Sandbox Pi gets Context7 through the native `@upstash/context7-pi`
 > package installed by the kit, not via MCP.
@@ -146,7 +147,11 @@ Pi's config (`AGENTS.md`, `settings.json`, `models.json`, `mcp.json`,
 `skills/`) lives in `kits/md2okf-pi/files/home/.pi/agent/`. The two mixins carry
 their skills in `files/skills/`, installed under `/usr/share` and exposed in
 the agent's skills directory through `agent-skill@1`, and their instructions
-inline in the descriptor. The agent has `bash`, so it lints its own output and
+inline in the descriptor. All three agents' instructions are rendered from one
+template, `templates/system-prompt.md`, by `scripts/render-prompts.py`: into
+Pi's `AGENTS.md` and into each mixin's `agent-context@2` body. Edit the
+template and run `make prompts`, never the rendered copies; `make lint` fails
+while a kit is stale. The agent has `bash`, so it lints its own output and
 dates its log entries, and every credential stays outside the VM
 (proxy-managed by sbx). Kit content is built in, so edits only land in a fresh
 sandbox — which `md2okf` builds when the kit's hash stops matching the running
@@ -181,7 +186,9 @@ agent's flags stay in `agents.py`.
 ```bash
 make lint                # markdownlint, jq, yamllint, shellcheck, cspell, ruff,
                          # lat check; also VERSION ↔ CHANGELOG.md and VERSION ↔
-                         # every subproject (scripts/sync-versions.sh --check)
+                         # every subproject (scripts/sync-versions.sh --check);
+                         # also every kit's instructions ↔ the template
+make prompts             # render templates/system-prompt.md into the three kits
 make validate            # build every sandbox kit and check it with kit-tck
                          # (scripts/validate-spec.sh; needs Docker + kit-tck)
 make test-web2md         # pytest, the web2md scraper suite (offline)

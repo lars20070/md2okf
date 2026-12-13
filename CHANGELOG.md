@@ -10,6 +10,13 @@ and this project adheres to
 
 ### Changed
 
+- **Pi, Claude Code and Codex get the same instructions**, rendered from one
+  template, `templates/system-prompt.md`, with only the agent's name, paths and
+  example model filled in. Claude Code's and Codex's no longer say how they
+  rank against the sandbox's own generic notes in the same file, and Pi's no
+  longer describe the GitHub MCP tools or the `context7-docs` skill, both still
+  installed. To change the instructions, edit the template and run
+  `make prompts`; `make lint` fails while a kit is stale.
 - **md2okf now needs sbx 0.56.0 or newer**, up from 0.54.0, and refuses an
   older one. The kits move to the kit spec it bundles, v3.0.0-m.13.
 - **Claude Code and Codex read md2okf's instructions from their own profile

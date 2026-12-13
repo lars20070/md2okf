@@ -11,7 +11,9 @@ Pi's config. Everything under `files/home/` lands in the agent's home, so
 `files/home/.pi/agent/` becomes Pi's config directory: `AGENTS.md`,
 `settings.json`, `models.json`, `mcp.json` and `skills/`. `AGENTS.md` carries
 the whole contract, the sandbox layout and the installed tools included; the kit
-declares no `agent-context` of its own.
+declares no `agent-context` of its own. It is rendered from
+`templates/system-prompt.md`, so edit the template and run `make prompts`
+rather than editing the file.
 
 Config is built in, not mounted, so an edit reaches Pi on the next fresh
 sandbox — which `md2okf` builds when the kit changes, or on `--fresh`.

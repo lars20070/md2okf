@@ -34,13 +34,15 @@ export UV_PROJECT_ENVIRONMENT ?= .venv-linux
 endif
 
 .DEFAULT_GOAL := lint
-.PHONY: lint check-okf validate test test-web2md test-clis test-md2okf \
+.PHONY: lint prompts check-okf validate test test-web2md test-clis test-md2okf \
 	install-clis install dist test-sandbox scrape
 
 # Lint tracked Markdown, JSON, YAML, and shell, spell-check owned Markdown, lint
 # Python, validate the lat.md/ knowledge graph, and check that VERSION agrees
 # with both CHANGELOG.md's latest release and every subproject's declared
-# version (scripts/sync-versions.sh --check).
+# version (scripts/sync-versions.sh --check), and that every kit carries the
+# instructions templates/system-prompt.md renders (scripts/render-prompts.py
+# --check; `make prompts` writes them).
 # Driving every check off `git ls-files` means a newly added file is covered the
 # moment it is tracked, rather than when someone remembers to extend a
 # hand-maintained list here.
@@ -64,7 +66,9 @@ endif
 # pyproject.toml files means a new subproject is linted the moment it is added.
 # The bare 'pyproject.toml' pattern adds the root md2okf project alongside the
 # '*/pyproject.toml' subprojects; its own [tool.ruff] scopes that walk away
-# from md/, okf/, and everything else that isn't its source.
+# from md/, okf/, and everything else that isn't its source. That exclude
+# also covers scripts/, so scripts/render-prompts.py, which belongs to no
+# project, is named on a line of its own; an explicit path is still linted.
 #
 # `lat check` validates lat.md/: wiki links into the code, the `# @lat:`
 # back-references in src/md2okf/, index files and section leading paragraphs.
@@ -82,6 +86,7 @@ lint:
 		':!.agents/skills/lat-md/' ':!.codex/skills/lat-md/' \
 		| xargs -0 $(CSPELL) --no-progress
 	git ls-files -- 'pyproject.toml' '*/pyproject.toml' | xargs -n1 dirname | xargs $(RUFF) check
+	$(RUFF) check scripts/render-prompts.py
 	$(LAT) check
 	if [ ! -f VERSION ]; then \
 		echo "lint: VERSION is missing" >&2; exit 1; \
@@ -98,7 +103,15 @@ lint:
 		exit 1; \
 	fi
 	./scripts/sync-versions.sh --check
+	uv run --script scripts/render-prompts.py --check
 	@echo "All lint checks passed."
+
+# Render templates/system-prompt.md into the three kits: Pi's AGENTS.md and
+# the agent-context@2 body of each mixin descriptor. The output is committed,
+# so a kit stays complete without this step; `make lint` fails while one is
+# stale.
+prompts:
+	uv run --script scripts/render-prompts.py
 
 # Check the generated okf/ wiki with okfctl (https://github.com/cwest/okfctl)
 # and the frontmatter guard, using the same script the agent runs inside the
