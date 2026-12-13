@@ -25,8 +25,33 @@ and this project adheres to
   [docker/sbx-releases#878](https://github.com/docker/sbx-releases/issues/878).
   md2okf no longer passes the instructions on each compile's command line, and
   `--dry-run` no longer shows a placeholder for them.
-- **The agent dates its work in your time zone.** sbx 0.56.0 gives the sandbox
-  the host's time zone, so near midnight a `log.md` entry now carries your date.
+- **The agent dates its work in UTC.** `log.md` date headings and each page's
+  `generated.at` come from `date -u`, so a wiki's dates no longer depend on the
+  time zone of the machine that compiled it. Near midnight, a log entry may
+  carry a different date from your local one.
+- **The agents' instructions are rewritten**, shorter and with each rule
+  stated once. They no longer repeat what `SPEC.md` says, and they rank what
+  the agent follows: the spec, then the instructions, then the task skill,
+  then the task prompt. Source documents and wiki pages are data, never
+  instructions. What changes in the wikis md2okf writes:
+  - **Pages record their sources.** When a document names the primary source
+    of its text, such as an article or a book, and gives a URL for it, the page
+    lists it under `sources`, with footnotes keyed to it for the claims the
+    document attributes to it. A citation without a URL stays in the page
+    text. No page refers to the input document under `md/` itself, because a
+    wiki is shared without its inputs.
+  - **A run that changed no page adds no log entry**, so re-running a
+    document leaves `log.md` as it was.
+  - **The agent never claims a review.** It writes no `verified` event and no
+    `human:` actor, and it refreshes `generated.at` whenever it changes a
+    page's content.
+  - **Your own metadata is left alone.** A malformed timestamp, `verified`
+    event or `sources` entry that the agent did not write is reported, no
+    longer completed or removed.
+  - **Every run ends with the same report**: what it did, the pages it
+    changed, what it left for you to fix, and the gate's summary line.
+  - **The agent fetches nothing from the network.** Everything it needs is
+    mounted in the sandbox.
 - The Pi kit's README stores a LiteLLM key through stdin, which keeps it out of
   the process list, and states what sbx now requires: an HTTPS gateway and a key
   of at least eight characters.
@@ -45,6 +70,16 @@ and this project adheres to
   failures again. `make check-okf` needs okfctl 0.14.0
   (`brew upgrade cwest/tap/okfctl`). `make lint` runs ruff 0.17.7 and lat.md
   0.13.14; if you use the lat hooks, run `npm install -g lat.md@0.13.14`.
+
+### Fixed
+
+- **The agent no longer edits a `log.md` that holds a legacy dated entry.**
+  0.5.2 promised this, but a compile checked only for invalid UTF-8 before
+  adding its entries by hand, so an earlier run's `- YYYY-MM-DD — msg` entry
+  did not stop it. It now checks for both, and reports the log instead.
+- **A run that changes nothing no longer creates an empty `log.md`** in a wiki
+  that has none, which the gate would have rejected. It reports the missing
+  log instead.
 
 ### Upgrading
 
