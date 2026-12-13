@@ -1,61 +1,24 @@
 ---
-id: md2okf-system-prompt
-name: md2okf System Prompt
-description: System prompt of the OKF wiki maintainer, for Claude Code, Codex and Pi
-version: "1.0.0"
-engine: jinja2
-
-variables:
-  agent_name:
-    type: string
-    required: true
-    description: Name of the agent, as the prompt addresses it
-
-  producer:
-    type: string
-    required: true
-    enum: [claude, codex, pi]
-    description: Producer prefix the agent signs wiki pages with, in generated.by
-
-  example_model:
-    type: string
-    required: true
-    description: Lower-case model ID shown as the example in generated.by
-
-  transcripts_dir:
-    type: string
-    required: true
-    description: Directory where the agent keeps its transcripts, without a trailing slash
-
-  skills_dir:
-    type: string
-    required: true
-    description: Directory the agent reads its skills from, without a trailing slash
-
-# One set of values per generated prompt: systems-prompts/<preset>.md
+# Render the Markdown body once per preset with Jinja2.
 presets:
-  claude:
+  - producer: claude
     agent_name: Claude Code
-    producer: claude
     example_model: claude-sonnet-5
     transcripts_dir: ~/.claude/projects
     skills_dir: ~/.claude/skills
 
-  codex:
+  - producer: codex
     agent_name: Codex
-    producer: codex
     example_model: gpt-5
     transcripts_dir: ~/.codex/sessions
     skills_dir: ~/.agents/skills
 
-  pi:
+  - producer: pi
     agent_name: Pi
-    producer: pi
     example_model: qwen3.6-35b-a3b
     transcripts_dir: ~/.pi/agent/sessions
     skills_dir: ~/.pi/agent/skills
 ---
-
 # OKF Wiki Maintainer
 
 ## Core identity
