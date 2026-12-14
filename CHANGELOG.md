@@ -52,6 +52,12 @@ and this project adheres to
     changed, what it left for you to fix, and the gate's summary line.
   - **The agent fetches nothing from the network.** Everything it needs is
     mounted in the sandbox.
+  - **Pages are easier to find.** A page's description states what the page
+    says, in the words a reader would search with, rather than what kind of
+    page it is. Tags name topics that connect pages across folders, never the
+    wiki's subject or a folder's name. Every folder link in an index gets a
+    one-sentence description of what the folder holds, which later rebuilds
+    keep.
 - The Pi kit's README stores a LiteLLM key through stdin, which keeps it out of
   the process list, and states what sbx now requires: an HTTPS gateway and a key
   of at least eight characters.

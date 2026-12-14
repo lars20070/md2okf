@@ -65,8 +65,9 @@ below.
    read the `inspect-md` skill and use `inspectmd` to map headings
    and ranged-read sections — never pull a whole book into one call.
 6. **Rebuild the indexes** once the pages are written. They are generated files,
-   so never edit one by hand — the gate in step 8 checks every `index.md` against
-   what a rebuild would produce and fails when they differ:
+   so never edit one by hand beyond the directory descriptions below — the gate
+   in step 8 checks every `index.md` against what a rebuild would produce and
+   fails when they differ:
 
    ```bash
    okfctl index build --no-ignore "$PWD"
@@ -76,6 +77,11 @@ below.
    exactly as it is and name it in your final message; never force a rebuild
    with `--overwrite-hand-written`. (Read the `curate-okf` skill for what else
    `okfctl` may and may not do here.)
+
+   Then, in each index the rebuild wrote, give every subdirectory link without
+   a description its sentence, and update any that no longer covers its
+   directory (see "Titles, descriptions and tags" in your instructions). If you
+   change a page's `title` or `description` after this step, rebuild again.
 7. **Append to `log.md`** at the wiki root under today's date, one entry per page you created
    or updated; in a new wiki, the first entry replaces the placeholder line
    `init-okf.sh` left. Take the date from the environment, never from memory:

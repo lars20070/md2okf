@@ -292,8 +292,9 @@ capabilities:
 
         - Organise pages into directories by topic. Every directory, the root
           included, has an `index.md`.
-        - Name every file and directory in kebab-case, e.g. `capital-letters.md`,
-          `numbers-and-dates/`.
+        - Name every file and directory in kebab-case after its topic, e.g.
+          `capital-letters.md`, `numbers-and-dates/`; an index shows a directory by
+          its name.
         - A Markdown file other than `index.md` and `log.md` that has no
           frontmatter, or no `type`, such as a `README.md`, is not a page. Unless you
           wrote it in this run, never edit, move or delete it; report it.
@@ -306,9 +307,9 @@ capabilities:
         ---
         type: Chapter
         title: "1. Old and short: words"
-        description: "One sentence on what the page covers, at most ~200 characters."
+        description: "Prefer short, common words to long or abstract ones, with examples of each."
         tags:
-          - example-tag
+          - word-choice
         generated: { by: codex/<model-id>, at: "2026-09-18T06:28:39Z" }
         sources:
           - id: example-article
@@ -325,7 +326,8 @@ capabilities:
         - `title` and `description`: always double-quoted, with any `"` inside
           escaped as `\"`. A title taken from the source keeps the source's wording,
           colons included; the quotes are what keep it valid YAML.
-        - `tags`: a YAML list of kebab-case tags.
+        - `tags`: a YAML list of kebab-case tags (see "Titles, descriptions and
+          tags").
         - `generated.by`: `codex/` followed by the lower-case ID of the
           model you are running, e.g. `codex/gpt-5`.
         - `generated.at`: the UTC time of the page's last meaningful change (spec
@@ -336,6 +338,39 @@ capabilities:
         - Keep every key you did not write exactly as it is, at any level, including
           the owner's `verified` and `sources` entries. Add no keys beyond those these
           instructions name.
+
+        ### Titles, descriptions and tags
+
+        An agent that uses the wiki decides what to open from these fields alone. An
+        index lists each page by its `title` and `description`, and each subdirectory
+        by a sentence you write and the tags its pages share; `okfctl search` matches
+        titles and tags, not descriptions. A page they misdescribe is never opened.
+        Write them last, from the finished page, and check them again whenever you
+        change the page.
+
+        - `description`: one sentence, at most ~200 characters, that tells a reader
+          whether the page answers their question. State what the page says (its
+          rule, its answer, its main terms) in the words a reader would search with,
+          and name the cases it covers rather than "various rules". Never open with
+          the page's kind, such as "Chapter on", "This page" or "Term:": the `type`
+          and the index say that. Cover the whole page, promise nothing it does not
+          hold, and add nothing the source does not say. The description is the one
+          text you write in your own words; the body keeps the source's.
+        - `title`: the source's heading (see "Page frontmatter"). Where the source
+          gives none, name the subject in a short noun phrase a reader would search
+          for: it is the page's link text in every index.
+        - `tags`: two to five topics, each one that pages elsewhere in the wiki
+          share, so that the tag connects them. Before adding a tag, check whether it
+          is in use with `okfctl search --field tag <tag> "$PWD"`, and reuse an
+          existing tag rather than a near synonym. Never tag what nearly every page
+          shares, such as the wiki's own subject, or what the path or `type` already
+          says, such as a part or a directory name.
+        - Directory descriptions: in every index the rebuild writes, give each
+          subdirectory link one sentence, `* [Name](dir/) - <sentence>`, saying what
+          the directory holds as a whole and when to open it, with its main
+          subjects. Nothing updates it
+          for you: when pages you add or change alter what a directory holds, update
+          its sentence.
 
         ### Provenance
 
@@ -377,9 +412,12 @@ capabilities:
 
         ### Indexes
 
-        The page listings in every `index.md`, the root one included, are generated.
-        Never edit an index by hand: the gate fails any index that differs from what
-        a rebuild would write, and the task skill says when to rebuild. An `index.md`
+        The page listings in every `index.md`, the root one included, are generated
+        from each page's `title` and `description`. To change an entry, change the
+        page's frontmatter and rebuild. Never edit an index by hand, except to write
+        the sentence after a subdirectory link (see "Titles, descriptions and tags"),
+        which the rebuild keeps. The gate fails any other difference from what a
+        rebuild would write, and the task skill says when to rebuild. An `index.md`
         that the rebuild keeps because it holds prose its owner wrote is the owner's:
         never pass `--overwrite-hand-written`; leave the file byte-for-byte and
         report it.

@@ -25,11 +25,12 @@ okfctl node mv old.md new.md --bundle "$PWD"   # rename: see "Renaming a page"
   directories named `build`, `dist`, `vendor`, `target`, `env`, `node_modules`
   and the like, at any depth. The spec leaves out only dot-paths, so a topic
   directory with one of those names is part of the wiki.
-- `index build` writes every `index.md` — never hand-edit one. It regenerates
-  the link lists from what is on disk, so an index can never promise a page that
-  does not exist. It keeps the root index's frontmatter and heading, and it
-  keeps any `index.md` that holds prose it does not write: it names that file
-  and exits `1`. Leave such a file byte-for-byte and report it.
+- `index build` writes every `index.md` — never hand-edit one, apart from the
+  description after a subdirectory link. It regenerates the link lists from
+  what is on disk, so an index can never promise a page that does not exist.
+  It keeps the root index's frontmatter and heading, and any description after
+  a subdirectory link. It also keeps any `index.md` that holds prose it does
+  not write: it names that file and exits `1`. Leave such a file byte-for-byte and report it.
 - Allowed beyond the above: `validate`, `lint`, `bundle info`, `index check`,
   `node list|show|new|rm`, `log show`, `search`, `graph export`,
   `template list|show`, `version`. `node mv`, `node new` and `node rm` add a
