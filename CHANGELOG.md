@@ -58,23 +58,22 @@ and this project adheres to
     wiki's subject or a folder's name. Every folder link in an index gets a
     one-sentence description of what the folder holds, which later rebuilds
     keep.
-  - **Folder descriptions are no longer lost.** The agent no longer uses
-    okfctl's `node new`, `node mv`, `node rm` or `node edit`. Their automatic
-    index rebuild skips folders named `build/`, `dist/` and the like, which
-    dropped the description of such a folder from its parent index. Pages are
-    now written, renamed and removed as files, with every reference checked
-    first, and the indexes are rebuilt with all folders included. Pages no
-    longer pick up okfctl's `created` and `modified` keys either, and never
-    carry its `aliases` key. A rename or
-    removal is left undone, and reported, when it would break a reference
-    that is yours, such as a `sources` entry you wrote. `log.md` and the
-    final report list renamed and removed pages too.
+  - **Pages are written, renamed and removed as plain files**, no longer
+    through okfctl's `node new`, `node mv`, `node rm` or `node edit`. Their
+    automatic index rebuild skips folders named `build/`, `dist/` and the
+    like, and would drop such a folder's description from its parent index
+    ([cwest/okfctl#330](https://github.com/cwest/okfctl/issues/330)). Pages
+    no longer pick up okfctl's `created` and `modified` keys, and never carry
+    its `aliases` key. Every reference is checked first: a rename or removal
+    that would break one of yours, such as a `sources` entry you wrote, is
+    left undone and reported. `log.md` and the final report list renamed and
+    removed pages too.
 - The Pi kit's README stores a LiteLLM key through stdin, which keeps it out of
   the process list, and states what sbx now requires: an HTTPS gateway and a key
   of at least eight characters.
 - **The sandboxes carry newer tools:** mq 0.11.1 (from 0.8.2), okfctl 0.15.0
-  (from 0.13.1, with a Go security fix), markdownlint-cli2 0.24.2 (from 0.23.2), cspell 10.7.0 (from
-  10.0.1) and ruff 0.17.7 (from 0.16.2). The gate runs the same okfctl checks as
+  (from 0.13.1, with a Go security fix), markdownlint-cli2 0.24.2 (from
+  0.23.2), cspell 10.7.0 (from 10.0.1) and ruff 0.17.7 (from 0.16.2). The gate runs the same okfctl checks as
   before, unless your wiki has a `.okf` file with a `lint_checks` key (see
   Upgrading). mq 0.10 and 0.11 changed its query syntax, flags and exit codes,
   which matters only if you run your own mq queries in a sandbox; see
@@ -87,6 +86,14 @@ and this project adheres to
   failures again. `make check-okf` needs okfctl 0.15.0
   (`brew upgrade cwest/tap/okfctl`). `make lint` runs ruff 0.17.7 and lat.md
   0.13.14; if you use the lat hooks, run `npm install -g lat.md@0.13.14`.
+- **For contributors:** `lat.md/upstream/` retires its
+  [docker/sbx-releases#878](https://github.com/docker/sbx-releases/issues/878)
+  page and tracks
+  [cwest/okfctl#330](https://github.com/cwest/okfctl/issues/330).
+  `read-pi-session-traces` reads Pi `1.9.0` traces; since 1.8.0, extensions
+  can also write the `usage` entries it counts. The host's Context7 MCP server
+  for Claude Code and Codex (`.mcp.json`, `.codex/config.toml`) moves to
+  `@upstash/context7-mcp` 4.9.9.
 
 ### Fixed
 
@@ -109,8 +116,8 @@ and this project adheres to
   now has to name where the credential may be sent. Approve or store it again
   when asked.
 - If your wiki has a `.okf` file with a `lint_checks` key, check its value.
-  okfctl 0.13.1 ignored the key. 0.14.0 and later accept only `one-way-link` there, which
-  adds advice to the agent's check. Any other name, even that of a default
+  okfctl 0.13.1 ignored the key. 0.14.0 and later accept only `one-way-link`
+  there, which adds advice to the agent's check. Any other name, even that of a default
   check, stops the check with exit code 2. md2okf never writes this file.
 
 ## [0.5.2] - 2026-12-02
