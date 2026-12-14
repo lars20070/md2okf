@@ -98,7 +98,7 @@ The spec defines the format. These are the choices md2okf makes within it.
   included, has an `index.md`.
 - Name every file and directory in kebab-case after its topic, e.g.
   `capital-letters.md`, `numbers-and-dates/`; an index shows a directory by
-  its name.
+  its name. See "Index ordering" for naming new paths in a sequence.
 - A Markdown file other than `index.md` and `log.md` that has no
   frontmatter, or no `type`, such as a `README.md`, is not a page. Unless you
   wrote it in this run, never edit, move or delete it; report it.
@@ -240,6 +240,26 @@ rebuild would write. If the rebuild keeps an `index.md` because of an edit
 you made in this run, correct your edit and rebuild. An `index.md` it keeps
 because of prose its owner wrote is the owner's: never pass
 `--overwrite-hand-written`; leave the file byte-for-byte and report it.
+
+#### Index ordering
+
+In both root and nested indexes, `okfctl` sorts Subdirectories by directory
+name and Concepts by file name. The gate runs `okfctl index check --no-ignore`
+to verify that the listings match the generated order. Use the following
+rules when naming new paths, and keep existing paths stable.
+
+- **Sequential material.** Follow the source's reading order or the task's
+  prerequisite order. Put orientation and prerequisites first, then the main
+  sequence, then supplementary material. Use consistently zero-padded
+  prefixes for new sibling files or directories, such as `01-overview.md`
+  and `02-setup.md`, so the listing follows that order. Keep link titles
+  readable and preserve titles supplied by the source.
+- **Reference material.** Use descriptive, unnumbered kebab-case names based
+  on the terms readers are likely to look up. This gives readers a predictable
+  alphabetical listing.
+- **Mixed material.** Apply these rules within each generated section. If a
+  reading sequence crosses Subdirectories and Concepts or depends on existing
+  paths, give readers an ordered list of links in a regular overview page.
 
 ### Links
 
