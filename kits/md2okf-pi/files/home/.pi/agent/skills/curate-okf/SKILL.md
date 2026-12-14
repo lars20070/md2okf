@@ -64,10 +64,15 @@ necessary, take these steps in order, and stop at the first one that says so:
 
    ```bash
    rg --no-ignore -n 'old-name\.md' "$PWD"
+   rg --no-ignore -n '%[0-9A-Fa-f]{2}' "$PWD"
    ```
 
    `--no-ignore` keeps an `.ignore` or `.gitignore` file from hiding a
-   directory the gate checks; dot-paths stay skipped. Each hit is only a
+   directory the gate checks; dot-paths stay skipped. Link targets and path
+   fields are URI references, so any character of a path may be
+   percent-encoded, as in `old%2Dname.md`, which the first search misses. The
+   second lists every escape: decode the link targets and path fields among
+   its hits, and add those that name the old path. Each hit is only a
    candidate: keep those that resolve to this page from the file they are in,
    and drop links to a same-named page elsewhere. Then sort what is left:
 
@@ -87,7 +92,11 @@ necessary, take these steps in order, and stop at the first one that says so:
 3. **Fix the page's own references first.** Rewrite each relative link and
    relative path field in the page to the bundle-absolute form of the target
    it resolves to now. Left relative, it can silently point at a different page
-   of the same name in the new directory, and no check can see that.
+   of the same name in the new directory, and no check can see that. Check the
+   fields first: if one you did not write, like the owner's `sources` entry,
+   is relative and would resolve to another target from the new directory,
+   **do not rename**. You may not edit it. Keep the page where it is and
+   report the conflict.
 4. **Move it** with `mv -n old.md new.md`, which never replaces an existing
    file, and confirm that `old.md` is gone and `new.md` holds the page.
 5. **Fix the inbound references** that step 1 left to you: rewrite each to
@@ -119,13 +128,13 @@ Remove a page only when a source shows it should go; deprecating it (see
   `log.md`, the owner's root metadata and the whole change history with them.
   `init-okf.sh` (the `compile-okf` skill) runs it, and only on an empty
   workspace.
-- **Never run `node new`, `node mv`, `node rm` or `node edit`.** Each rebuilds
-  the indexes itself without `--no-ignore`, which drops the link to a
-  directory okfctl skips by default, and that link's sentence with it. They
-  also write keys this wiki does not use (`created`, `modified`), add log
-  lines of their own, and regroup legacy entries in `log.md`. Write, move and
-  remove page files directly, as above, then rebuild. (okfctl issue
-  cwest/okfctl#330.)
+- **Run no `node` command but `node list` and `node show`.** The others
+  write pages, `log.md` and indexes on their own terms. `node mv`, for one,
+  rewrites anything shaped like a link to the page, in code blocks and in
+  files that are not pages too. Some add keys this wiki does not use
+  (`created`, `modified`), and each rewrites `log.md` whole: it adds a line of
+  its own, regroups legacy entries and reformats earlier ones. Write, move and
+  remove page files directly, as above, then rebuild.
 - **Never run `migrate`.** It upgrades older bundles, and md2okf writes only the
   spec's version.
 - **Never run `eval`, `serve`, `registry`, `connect`, or anything semantic**

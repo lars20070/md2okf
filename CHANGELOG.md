@@ -8,6 +8,28 @@ and this project adheres to
 
 ## [Unreleased]
 
+### Changed
+
+- **The sandboxes carry okfctl 0.15.1**, up from 0.15.0. Compiles are
+  unchanged: the agent still writes, renames and removes pages as plain files.
+- **For contributors:** `make check-okf` needs okfctl 0.15.1
+  (`brew upgrade cwest/tap/okfctl`). `lat.md/upstream/` retires its
+  [cwest/okfctl#330](https://github.com/cwest/okfctl/issues/330) page, fixed
+  in 0.15.1. The agent's rule against okfctl's `node` writers stays, for its
+  other reasons: `node mv` also rewrites link-shaped text in code blocks and in
+  files that are not pages, and every writer rewrites `log.md` whole.
+
+### Fixed
+
+- **A rename or removal now finds links that percent-encode the page's path**,
+  such as `old%2Dname.md`, before deciding whether it is safe. Before, such a
+  link in a file the agent may not edit, like a README, was missed and left
+  pointing at nothing, and the gate did not report it.
+- **A page is no longer moved to another folder when one of your relative path
+  fields in it would then point elsewhere**, such as a `sources` entry naming
+  `./reference.md` when both folders hold one. The agent keeps the page where
+  it is and reports the conflict.
+
 ## [0.6.0] - 2026-12-14
 
 ### Changed
