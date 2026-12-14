@@ -8,6 +8,43 @@ and this project adheres to
 
 ## [Unreleased]
 
+## [0.6.1] - 2026-12-14
+
+### Changed
+
+- **The sandboxes carry
+  [okfctl 0.15.1](https://github.com/cwest/okfctl/releases/tag/v0.15.1)**,
+  up from 0.15.0. It fixes
+  [cwest/okfctl#330](https://github.com/cwest/okfctl/issues/330), which md2okf
+  reported: okfctl's `node` commands can now keep a `build/` or `dist/`
+  folder's description in its parent index. The agent still writes, renames
+  and removes pages as plain files, and its gate runs the same checks.
+- **The agent may run only two `node` commands, `node list` and `node show`.**
+  The rule used to name the four commands it banned, which left out okfctl's
+  other page writers, `node refresh` and `node promote`. With #330 fixed, the
+  rule rests on its other reasons: `node mv` also rewrites link-shaped text in
+  code blocks and in files that are not pages, and every writer rewrites
+  `log.md` whole, reformatting your earlier entries.
+- **For contributors:** `lat.md/upstream/` retires its #330 page.
+
+### Fixed
+
+- **A rename or removal now finds links that percent-encode the page's path**,
+  such as `old%2Dname.md`, before deciding whether it is safe. Before, such a
+  link in a file the agent may not edit, like a README, was missed and left
+  pointing at nothing, and the gate did not report it.
+- **A page is no longer moved to another folder when one of your relative path
+  fields in it would then point elsewhere**, such as a `sources` entry naming
+  `./reference.md` when both folders hold one. The agent keeps the page where
+  it is and reports the conflict.
+
+### Upgrading
+
+- Each agent's sandbox rebuilds once on its next use, because every kit
+  changed. Transcripts and secrets carry over.
+- `make check-okf` on the host needs okfctl 0.15.1
+  (`brew upgrade cwest/tap/okfctl`); `okfctl version` says which you have.
+
 ## [0.6.0] - 2026-12-14
 
 ### Changed
