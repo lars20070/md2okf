@@ -8,6 +8,8 @@ and this project adheres to
 
 ## [Unreleased]
 
+## [0.6.0] - 2026-12-14
+
 ### Changed
 
 - **Pi, Claude Code and Codex get the same instructions**, rendered from one
