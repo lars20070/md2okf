@@ -58,6 +58,16 @@ and this project adheres to
     wiki's subject or a folder's name. Every folder link in an index gets a
     one-sentence description of what the folder holds, which later rebuilds
     keep.
+  - **Folder descriptions are no longer lost.** The agent no longer uses
+    okfctl's `node new`, `node mv`, `node rm` or `node edit`. Their automatic
+    index rebuild skips folders named `build/`, `dist/` and the like, which
+    dropped the description of such a folder from its parent index. Pages are
+    now written, renamed and removed as files, with every reference checked
+    first, and the indexes are rebuilt with all folders included. Pages no
+    longer pick up okfctl's `created` and `modified` keys either. A rename or
+    removal is left undone, and reported, when it would break a reference
+    that is yours, such as a `sources` entry you wrote. `log.md` and the
+    final report list renamed and removed pages too.
 - The Pi kit's README stores a LiteLLM key through stdin, which keeps it out of
   the process list, and states what sbx now requires: an HTTPS gateway and a key
   of at least eight characters.

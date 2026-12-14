@@ -33,7 +33,14 @@ def render() -> dict[str, str]:
     # No blank line first, whatever the template's layout, and exactly one
     # final newline, the most a YAML block scalar keeps, so all three kits get
     # the same text.
-    return {p["producer"]: template.render(**p).strip("\n") + "\n" for p in yaml.safe_load(front)["presets"]}
+    presets = yaml.safe_load(front)["presets"]
+    # One preset per kit, exactly: a missing preset would drop its kit from
+    # both rendering and --check, and a duplicate would silently collapse.
+    producers = [p["producer"] for p in presets]
+    kits = sorted(path.name.removeprefix("md2okf-") for path in (ROOT / "kits").glob("md2okf-*") if path.is_dir())
+    if sorted(producers) != kits:
+        sys.exit(f"render-prompts: presets {sorted(producers)} do not match the kits {kits}")
+    return {p["producer"]: template.render(**p).strip("\n") + "\n" for p in presets}
 
 
 def splice(descriptor: str, prompt: str) -> str:

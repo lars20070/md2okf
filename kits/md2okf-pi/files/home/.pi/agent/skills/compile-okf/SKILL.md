@@ -64,24 +64,24 @@ below.
    chunks — see "Write in bounded chunks". For long sources under `../md/`,
    read the `inspect-md` skill and use `inspectmd` to map headings
    and ranged-read sections — never pull a whole book into one call.
-6. **Rebuild the indexes** once the pages are written. They are generated files,
-   so never edit one by hand beyond the directory descriptions below — the gate
-   in step 8 checks every `index.md` against what a rebuild would produce and
-   fails when they differ:
+6. **Rebuild the indexes** once the pages are written (see "Indexes" in your
+   instructions, and the `curate-okf` skill for what else `okfctl` may do):
 
    ```bash
    okfctl index build --no-ignore "$PWD"
    ```
 
-   If it reports that it kept an `index.md` it did not write, leave that file
-   exactly as it is and name it in your final message; never force a rebuild
-   with `--overwrite-hand-written`. (Read the `curate-okf` skill for what else
-   `okfctl` may and may not do here.)
+   If it keeps an `index.md` it did not write, follow "Indexes" in your
+   instructions. Then list the subdirectory links that have no sentence yet:
 
-   Then, in each index the rebuild wrote, give every subdirectory link without
-   a description its sentence, and update any that no longer covers its
-   directory (see "Titles, descriptions and tags" in your instructions). If you
-   change a page's `title` or `description` after this step, rebuild again.
+   ```bash
+   rg --no-ignore -n '^\* \[[^]]+\]\([^)]+/\) \(' -g index.md "$PWD"
+   ```
+
+   Give each one its sentence, except in an `index.md` the rebuild kept, and
+   update any sentence that no longer covers its directory (see "Titles,
+   descriptions and tags" in your instructions). After any later rebuild,
+   gate repairs included, run the list again.
 7. **Append to `log.md`** at the wiki root under today's date, one entry per page you created
    or updated; in a new wiki, the first entry replaces the placeholder line
    `init-okf.sh` left. Take the date from the environment, never from memory:
@@ -113,6 +113,8 @@ below.
    `merkleokf -L 1 "$PWD"`, compare to the step-3 baseline, and descend only where
    hashes moved (see `merkle-okf`). Merkle confirms edits landed where intended;
    it does not prove correctness — the check remains the gate that must pass.
+   Every page it shows changed, gate repairs included, needs its `log.md`
+   entry from step 7; add any that is missing, then run the check again.
 
 ## Write in bounded chunks
 
@@ -212,9 +214,8 @@ alone.
   - **dangling links** — a page links to a page nobody has written. Fix the link,
     or write the page if this run should have.
   - **index check** — an index does not match what `index build` would write.
-    Rebuild it; never hand-edit an index to satisfy this. When it is an
-    `index.md` that `index build` kept because it holds hand-written prose, the
-    failure is expected: report it, and leave the file as it is.
+    Rebuild the indexes. A failure on an `index.md` the rebuild kept as
+    hand-written is expected: report it.
 - Lines marked `advise` are **not** failures. Act on one when the wiki genuinely
   reads better for it, and leave it otherwise:
   - `missing-xref` suggests a link the prose could carry.
@@ -232,8 +233,8 @@ alone.
   **Never** fix one by deleting, paraphrasing, or rewriting source prose — the
   fidelity rule above outranks a clean report.
 - Findings on pages you did not touch are still worth fixing when your change
-  caused them — e.g. if you moved or renamed a page, repair the references that
-  pointed at it, by the rename procedure in the `curate-okf` skill.
+  caused them — e.g. if you renamed or removed a page, repair the references
+  that pointed at it, by the procedure in the `curate-okf` skill.
 - End your final message with the script's summary line, so the result is
   visible without re-running it. If it cannot run at all, say so explicitly in
   that message rather than working around it.

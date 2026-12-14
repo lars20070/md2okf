@@ -240,6 +240,20 @@ if okfctl index check --no-ignore "${fixture}" >/dev/null 2>&1; then
 else
 	broken "okfctl index check --no-ignore fails on a fresh build"
 fi
+# The instructions put a directory sentence directly after the link, before
+# okfctl's summary, and their sentence finder matches a link followed by
+# " (": a rebuild that changes the summary must keep the sentence there.
+sed -i 's|^\* \[[^]]*\](guides/)|& - Fixture sentence.|' "${fixture}/index.md"
+before_change="$(cksum <"${fixture}/index.md")"
+sed -i 's/^type: Chapter$/type: Section/; s/^tags: \[fixture\]$/tags: [changed]/' "${fixture}/guides/one.md"
+okfctl index build --no-ignore "${fixture}" >/dev/null 2>&1
+if [ "$(cksum <"${fixture}/index.md")" != "${before_change}" ] &&
+	grep -Fq '](guides/) - Fixture sentence. (' "${fixture}/index.md" &&
+	okfctl index check --no-ignore "${fixture}" >/dev/null 2>&1; then
+	ok "okfctl index build keeps a directory sentence before a changed summary"
+else
+	broken "okfctl index build lost or moved the directory sentence after a type and tag change"
+fi
 rm -rf "${fixture}"
 
 # Gate contract: one bundle per new lint check, otherwise clean, so the gate's

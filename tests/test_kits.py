@@ -449,7 +449,7 @@ def test_every_gate_script_is_made_executable(agent):
 # The okfctl commands that walk the bundle. okfctl's default walk skips build/,
 # dist/, vendor/ and other "derived" directory names at any depth; the spec
 # excludes only dot-paths, so every walk must pass --no-ignore.
-_OKFCTL_WALK = re.compile(r"okfctl\s+(?:index\s+build|index\s+check|validate|lint|analyze)\b")
+_OKFCTL_WALK = re.compile(r"okfctl\s+(?:index\s+build|index\s+check|validate|lint|analyze|search|graph\s+export)\b")
 
 
 def _okfctl_walks_in_markdown(text: str) -> list[str]:
@@ -491,11 +491,15 @@ def test_every_okfctl_walk_passes_no_ignore(agent):
 
 def test_the_okfctl_walk_finder_sees_code_and_skips_names():
     markdown = (
-        "Run `okfctl lint` now.\n\n"
+        "Run `okfctl lint` now, then `okfctl search --field tag x .`.\n\n"
         '```bash\nokfctl index build "$PWD"\n```\n\n'
         "okfctl validate is named here.\n"
     )
-    assert _okfctl_walks_in_markdown(markdown) == ['okfctl index build "$PWD"', "okfctl lint"]
+    assert _okfctl_walks_in_markdown(markdown) == [
+        'okfctl index build "$PWD"',
+        "okfctl lint",
+        "okfctl search --field tag x .",
+    ]
     script = (
         "# okfctl lint in a comment\n"
         'echo "== okfctl validate =="\n'

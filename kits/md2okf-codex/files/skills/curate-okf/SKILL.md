@@ -12,55 +12,34 @@ reserved `index.md` files. The skill name is `curate-okf`; the binary is
 ## Invocation
 
 ```bash
-okfctl index build --no-ignore "$PWD"   # after adding, moving or removing a page
+okfctl index build --no-ignore "$PWD"   # after any page change: see "Indexes" in your instructions
+okfctl index check --no-ignore "$PWD"   # the gate's index check alone; writes nothing
 okfctl analyze --no-ignore "$PWD"       # where the wiki is weak — advice, never a gate
-okfctl node mv old.md new.md --bundle "$PWD"   # rename: see "Renaming a page"
 ```
 
 - **Always name the wiki as `"$PWD"`.** You are already in the wiki root, and
   okfctl's own default is the current directory, but the explicit path keeps a
   command copied into a skill or a log unambiguous.
 - **Pass `--no-ignore` to every command that walks the wiki**: `validate`,
-  `lint`, `analyze`, `index build` and `index check`. Without it okfctl skips
-  directories named `build`, `dist`, `vendor`, `target`, `env`, `node_modules`
+  `lint`, `analyze`, `search`, `graph export`, `index build` and
+  `index check`. Without it okfctl skips directories named `build`, `dist`, `vendor`, `target`, `env`, `node_modules`
   and the like, at any depth. The spec leaves out only dot-paths, so a topic
   directory with one of those names is part of the wiki.
-- `index build` writes every `index.md` — never hand-edit one, apart from the
-  description after a subdirectory link. It regenerates the link lists from
-  what is on disk, so an index can never promise a page that does not exist.
-  It keeps the root index's frontmatter and heading, and any description after
-  a subdirectory link. It also keeps any `index.md` that holds prose it does
-  not write: it names that file and exits `1`. Leave such a file byte-for-byte and report it.
-- Allowed beyond the above: `validate`, `lint`, `bundle info`, `index check`,
-  `node list|show|new|rm`, `log show`, `search`, `graph export`,
-  `template list|show`, `version`. `node mv`, `node new` and `node rm` add a
-  line of their own under today's date in `log.md`; keep it, and write your
-  entries beside it. Before running any of the three, check that the root log
-  decodes as UTF-8 and holds no entry in the legacy dated form:
-
-  ```bash
-  python3 -c 'open("log.md", encoding="utf-8").read()'
-  grep -nE '^- [0-9]{4}-[0-9]{2}-[0-9]{2} — ' log.md
-  ```
-
-  If the first fails or the second prints anything, do not run them: each
-  rewrites `log.md`, and would silently move a legacy entry under its own date,
-  rewriting the owner's history. Write a new page by hand
-  instead, leave a rename or removal undone, and report it together with what
-  the check found (see the `compile-okf` skill).
+- `index build` regenerates every `index.md` it wrote from the pages on disk,
+  so an index can never promise a page that does not exist. It keeps the root
+  index's frontmatter and heading, and the sentence directly after a
+  subdirectory link. It leaves alone any `index.md` holding prose it does not
+  write, names it, and exits `1`; "Indexes" in your instructions says what to
+  do.
+- `index check` compares every `index.md` with what `index build` would write,
+  and exits `1` on the first difference. A link without its directory
+  sentence still passes it.
+- Allowed beyond the above: `validate`, `lint`, `bundle info`,
+  `node list|show`, `log show`, `search`, `graph export`,
+  `template list|show`, `version`. `node list` takes no `--no-ignore`, so it
+  leaves out pages in the directories above; survey the wiki with
+  `inspectokf` instead.
 - Exit codes: `0` ok, `1` findings, `2` usage or runtime error.
-
-## Workflow
-
-Write the pages first, then `okfctl index build --no-ignore "$PWD"`, then the gate —
-`~/.agents/skills/compile-okf/scripts/check-okf.sh`, which runs `validate`,
-the frontmatter guard, `lint`, the dangling-link check and `index check` in one
-pass. Rebuild the index *before* the gate: `index check` fails closed, so a page
-added without a rebuild is reported as both a stale index and an orphan.
-
-`okfctl node new` writes `created`/`modified`, **not** the `generated: { by, at }`
-this wiki uses — fill the frontmatter in yourself afterwards, as `AGENTS.md`
-describes. The guard catches it if you forget.
 
 ## Reading the output
 
@@ -88,10 +67,19 @@ necessary, take these steps in order, and stop at the first one that says so:
    ```
 
    `--no-ignore` keeps an `.ignore` or `.gitignore` file from hiding a
-   directory the gate checks; dot-paths stay skipped. If a Markdown file that
-   is not a page, or an `index.md` okfctl did not write, refers to the old
-   path, **do not rename**: `okfctl node mv` would rewrite that file, and it
-   is not yours to edit. Keep the page where it is and report the conflict.
+   directory the gate checks; dot-paths stay skipped. Each hit is only a
+   candidate: keep those that resolve to this page from the file they are in,
+   and drop links to a same-named page elsewhere. Then sort what is left:
+
+   - a link in an `index.md` okfctl wrote: the rebuild rewrites it;
+   - an entry under an earlier date in `log.md`: history, left as it is;
+   - a prose link in a page, or a path field you wrote: you rewrite it in
+     step 5;
+   - anything else, such as a Markdown file that is not a page, an
+     `index.md` okfctl did not write, the root frontmatter, or a field you
+     did not write, like the owner's `sources` entry: **do not rename**. The
+     rename would break a reference you may not edit. Keep the page where it
+     is and report the conflict.
 2. **Check that the destination is vacant.** If anything already exists at the
    new path, **do not move**: a move would replace that page and its prose
    could not be recovered. Choose another path, or keep the page where it is,
@@ -100,16 +88,26 @@ necessary, take these steps in order, and stop at the first one that says so:
    relative path field in the page to the bundle-absolute form of the target
    it resolves to now. Left relative, it can silently point at a different page
    of the same name in the new directory, and no check can see that.
-4. **Move it.** Use `okfctl node mv old.md new.md --bundle "$PWD"`, unless the
-   page, its destination or any page linking to it sits in a directory okfctl
-   skips by default (see `--no-ignore` above). `node mv` cannot see those, so
-   use `mv -n old.md new.md` there, which never replaces an existing file, and
-   confirm that `old.md` is gone and `new.md` holds the page.
-5. **Fix the inbound references that are left.** Rewrite every reference from
-   step 1 that still names the old path: prose links `node mv` did not reach,
-   and frontmatter path fields such as `sources[].resource` and
-   `superseded_by`, which it never rewrites.
+4. **Move it** with `mv -n old.md new.md`, which never replaces an existing
+   file, and confirm that `old.md` is gone and `new.md` holds the page.
+5. **Fix the inbound references** that step 1 left to you: rewrite each to
+   the new path, keeping any `#fragment`, in prose links and in path fields
+   such as `sources[].resource` and `superseded_by`.
 6. **Rebuild and check.** Run `okfctl index build --no-ignore "$PWD"`, then the
+   gate.
+
+## Removing a page
+
+Remove a page only when a source shows it should go; deprecating it (see
+"Changes to existing pages" in your instructions) keeps its path working.
+
+1. **Survey and sort the references**, as in step 1 of the rename. If one
+   you may not edit refers to the page, **do not remove it**: keep it and
+   report the conflict.
+2. **Fix the inbound references** left to you. Point each one at the page
+   that now covers the topic, or drop the link and keep its text.
+3. **Remove it** with `rm old.md`.
+4. **Rebuild and check.** Run `okfctl index build --no-ignore "$PWD"`, then the
    gate.
 
 ## Limits
@@ -121,8 +119,13 @@ necessary, take these steps in order, and stop at the first one that says so:
   `log.md`, the owner's root metadata and the whole change history with them.
   `init-okf.sh` (the `compile-okf` skill) runs it, and only on an empty
   workspace.
-- **Never pass `--overwrite-hand-written`** to `index build`. It replaces every
-  hand-written `index.md` in the wiki, and erases the owner's prose in them.
+- **Never run `node new`, `node mv`, `node rm` or `node edit`.** Each rebuilds
+  the indexes itself without `--no-ignore`, which drops the link to a
+  directory okfctl skips by default, and that link's sentence with it. They
+  also write keys this wiki does not use (`created`, `modified`), add log
+  lines of their own, and regroup legacy entries in `log.md`. Write, move and
+  remove page files directly, as above, then rebuild. (okfctl issue
+  cwest/okfctl#330.)
 - **Never run `migrate`.** It upgrades older bundles, and md2okf writes only the
   spec's version.
 - **Never run `eval`, `serve`, `registry`, `connect`, or anything semantic**

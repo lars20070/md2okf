@@ -306,6 +306,7 @@ capabilities:
         description: "Prefer short, common words to long or abstract ones, with examples of each."
         tags:
           - word-choice
+          - plain-style
         generated: { by: claude/<model-id>, at: "2026-09-18T06:28:39Z" }
         sources:
           - id: example-article
@@ -337,11 +338,11 @@ capabilities:
 
         ### Titles, descriptions and tags
 
-        An agent that uses the wiki decides what to open from these fields alone. An
-        index lists each page by its `title` and `description`, and each subdirectory
-        by a sentence you write and the tags its pages share; `okfctl search` matches
-        titles and tags, not descriptions. A page they misdescribe is never opened.
-        Write them last, from the finished page, and check them again whenever you
+        An agent that uses the wiki chooses what to open mostly from these fields.
+        An index lists each page by its `title` and `description`, and each
+        subdirectory by a sentence you write and the tags its pages share; okfctl's
+        search matches titles, tags, types and body text, never descriptions. Write
+        them last, from the finished page, and check them again whenever you
         change the page.
 
         - `description`: one sentence, at most ~200 characters, that tells a reader
@@ -355,18 +356,28 @@ capabilities:
         - `title`: the source's heading (see "Page frontmatter"). Where the source
           gives none, name the subject in a short noun phrase a reader would search
           for: it is the page's link text in every index.
-        - `tags`: two to five topics, each one that pages elsewhere in the wiki
-          share, so that the tag connects them. Before adding a tag, check whether it
-          is in use with `okfctl search --field tag <tag> "$PWD"`, and reuse an
-          existing tag rather than a near synonym. Never tag what nearly every page
-          shares, such as the wiki's own subject, or what the path or `type` already
-          says, such as a part or a directory name.
+        - `tags`: two to five topics, each one that other pages share or are likely
+          to share as the wiki grows, so that the tag connects them. Before adding a tag, check whether it
+          is in use with `okfctl search --no-ignore --field tag <tag> "$PWD"`, and
+          reuse an existing tag rather than a near synonym. Never tag what nearly
+          every page shares, such as the wiki's own subject, or what the path or
+          `type` already says, such as a part or a directory name.
         - Directory descriptions: in every index the rebuild writes, give each
-          subdirectory link one sentence, `* [Name](dir/) - <sentence>`, saying what
-          the directory holds as a whole and when to open it, with its main
-          subjects. Nothing updates it
-          for you: when pages you add or change alter what a directory holds, update
-          its sentence.
+          subdirectory link one sentence saying what the directory holds as a whole
+          and when to open it, with its main subjects. Write it directly after the
+          link, before the summary in parentheses that the rebuild adds:
+
+          ```text
+          * [Guides](guides/) (2 concepts · Chapter)
+          * [Guides](guides/) - <sentence> (2 concepts · Chapter)
+          ```
+
+          The first line is the rebuild's, the second yours. The rebuild keeps a
+          sentence only in exactly this form, after a plain hyphen with a space on
+          each side. After the summary, or after a dash of another kind, it is
+          silently dropped; after a `:` or a `,` the rebuild stops rewriting the
+          file. Nothing updates the sentence for you: when pages you add or change
+          alter what a directory holds, update it.
 
         ### Provenance
 
@@ -409,14 +420,17 @@ capabilities:
         ### Indexes
 
         The page listings in every `index.md`, the root one included, are generated
-        from each page's `title` and `description`. To change an entry, change the
-        page's frontmatter and rebuild. Never edit an index by hand, except to write
-        the sentence after a subdirectory link (see "Titles, descriptions and tags"),
+        from each page's `title` and `description`, and each subdirectory's summary
+        from its pages' `type` and `tags`. To change an entry, change the page's
+        frontmatter in its file. After the last change to any page, and before the
+        gate, rebuild with `okfctl index build --no-ignore "$PWD"` (see the
+        `curate-okf` skill). Never edit an index by hand, except to write the
+        sentence after a subdirectory link (see "Titles, descriptions and tags"),
         which the rebuild keeps. The gate fails any other difference from what a
-        rebuild would write, and the task skill says when to rebuild. An `index.md`
-        that the rebuild keeps because it holds prose its owner wrote is the owner's:
-        never pass `--overwrite-hand-written`; leave the file byte-for-byte and
-        report it.
+        rebuild would write. If the rebuild keeps an `index.md` because of an edit
+        you made in this run, correct your edit and rebuild. An `index.md` it keeps
+        because of prose its owner wrote is the owner's: never pass
+        `--overwrite-hand-written`; leave the file byte-for-byte and report it.
 
         ### Links
 
@@ -430,8 +444,8 @@ capabilities:
         - If a page for a topic exists, update it in place; never create a second
           one.
         - Keep page paths stable. A later source that names a topic differently is a
-          reason to enrich the existing page, not to rename it. When a rename is
-          truly necessary, follow the procedure in the `curate-okf` skill.
+          reason to enrich the existing page, not to rename it. When a rename or a
+          removal is truly necessary, follow the procedure in the `curate-okf` skill.
         - Deprecate a page (`status: deprecated`) only when a source establishes a
           genuine retirement, or to keep a published path. Add `superseded_by` only
           when the replacement is known.
@@ -441,10 +455,12 @@ capabilities:
         `log.md` at the wiki root records what each run changed, in the spec's
         format, under the title `# Change Log`. The gate requires it.
 
-        - Add one short entry for each page you created, updated or deprecated in
-          this run, under today's UTC date from `date -u +%F`. Create that date
-          heading at the top if it is missing. Link pages bundle-absolute, as in
-          prose.
+        - Add one short entry for each page you created, updated, deprecated,
+          renamed or removed in this run, under today's UTC date from `date -u +%F`.
+          Create that date heading at the top if it is missing. Link pages
+          bundle-absolute, as in prose. A renamed page's entry links the new path and
+          names the old one; a removed page's entry names its old path as plain text,
+          since a link to it would go nowhere.
         - A run that changed no page adds no entry.
         - Never change entries under earlier dates.
         - In a new wiki, your first entry replaces the placeholder line that
@@ -458,8 +474,8 @@ capabilities:
         End every run with this message, in this order:
 
         1. **Outcome**: one line saying what the run did, or that it stopped and why.
-        2. **Changed pages**: each page created, updated or deprecated, by
-           bundle-absolute path, or "none".
+        2. **Changed pages**: each page created, updated, deprecated, renamed (old
+           and new path) or removed, by bundle-absolute path, or "none".
         3. **Reported, not fixed**: each finding below, with its path and the
            reason, or "none".
         4. **Gate**: the gate's summary line, or "not run" after a stop.
