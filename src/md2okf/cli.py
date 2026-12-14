@@ -111,10 +111,6 @@ def _resolve_inputs(
 
         output_dir = Path(args.output)
         version = resources.spec_version()
-        # Build one argv now, so a bundled resource it needs -- today the kit
-        # instructions of the sbx-releases#878 workaround -- fails here, with
-        # exit 2, before any sandbox or workbench work.
-        agent.compile_args("")
         adoption = workbench.is_adoptable_output(output_dir, version)
         if not adoption.adoptable:
             raise compile_mod.UsageError(_adoption_refusal(output_dir, version, adoption))
@@ -197,12 +193,10 @@ def _format_sbx_exec_agent(agent: agents.Agent, wb: workbench.Workbench, doc: co
 
     Later Ralph loop iterations append the continuation prompt; --dry-run
     shows only the first, since how many would actually run is exactly
-    what compiling determines. The kit instructions the sbx-releases#878
-    workaround injects are shown as a length placeholder, not in full.
+    what compiling determines.
     """
     prompt = agent.compile_prompt(wb.work_md / doc.basename)
-    argv = agents.abbreviate(agent.compile_args(prompt))
-    return f"sbx exec {workbench.sandbox_name(agent.name)} -- {shlex.join(argv)}"
+    return f"sbx exec {workbench.sandbox_name(agent.name)} -- {shlex.join(agent.compile_args(prompt))}"
 
 
 def _ensure_sandbox(

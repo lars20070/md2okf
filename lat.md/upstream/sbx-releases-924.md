@@ -1,22 +1,22 @@
 # sbx-releases 924: offline kit validation rejects v3 source kits
 
-[docker/sbx-releases#924](https://github.com/docker/sbx-releases/issues/924): sbx v0.54.0's `sbx kit validate --offline` and `sbx kit inspect --offline` stop on a local v3 source kit. Open.
+[docker/sbx-releases#924](https://github.com/docker/sbx-releases/issues/924): sbx v0.56.0's `sbx kit validate --offline` and `sbx kit inspect --offline` stop on a local v3 source kit. Open.
 
 ## Status
 
 Open and unassigned upstream; an enhancement request with no reply yet.
 
 - **State:** open, auto-routed for triage.
-- **Affects:** sbx 0.54.0, the commit md2okf's floor ships (`4bec4a5c`).
-- **Fixed in:** no fixing release confirmed; v0.54.1 fixes only macOS secrets, and the v0.55.0 candidates have no notes.
+- **Affects:** sbx 0.54.0 to 0.56.0, md2okf's floor (`2b954326`).
+- **Fixed in:** no fixing release; v0.56.0 still refuses all three kits.
 - **Filed:** 2026-11-30.
-- **Last checked:** 2026-11-30.
+- **Last checked:** 2026-12-10.
 
 ## Impact
 
 md2okf cannot check its kits with sbx's own loader, so `make validate` and CI's `validate-kit` job carry a second toolchain beside sbx.
 
-Every md2okf kit is a v3 source kit (see [[kits]]). On sbx 0.54.0, `sbx kit validate --offline` and `sbx kit inspect --offline` reject each of the three with "is a v3 source kit and this load path has no kit builder configured", reproduced on 2026-11-30 with no daemon. Only v2 kits get the offline check.
+Every md2okf kit is a v3 source kit (see [[kits]]). On sbx 0.56.0, `sbx kit validate --offline` and `sbx kit inspect --offline` reject each of the three with "is a v3 source kit and this load path has no kit builder configured", reproduced on 2026-12-10 with no daemon. Only v2 kits get the offline check.
 
 The cost is maintenance, not correctness:
 
@@ -62,7 +62,7 @@ Do this in one change, never before, and only once the new release's `sbx kit va
    - In [[scripts/validate-spec.sh]], replace `kit-tck validate --layout` with `sbx kit validate --offline`. Delete `KIT_TCK_VERSION` and its two checks, and make a missing `sbx` an error rather than a note. Keep the Buildx build and the ownership check on route 2. On route 1, keep the layout export only for the ownership check.
    - In [[.github/workflows/ci.yml]], delete the "Install kit-tck" step and its comment. The job already installs sbx.
    - Drop the kit-tck version from step 5 of "The sbx minimum" in [[CONTRIBUTING.md]], and the kit-tck download from the CI instructions in `.coderabbit.yaml`.
-   - kit-tck stays a host tool for `kit-tck inspect --descriptor` on published workloads unless the release's `sbx kit inspect --offline` also reads a registry reference. If it does, move "The pinned workloads", both mixin READMEs and step 1 of [[sbx-releases-878#Rollback]] (while that page exists) to it too.
+   - kit-tck stays a host tool for `kit-tck inspect --descriptor` on published workloads unless the release's `sbx kit inspect --offline` also reads a registry reference. If it does, move "The pinned workloads" and both mixin READMEs to it too.
 3. **Clean up.**
    - While this page exists, run `lat refs` on its sections, and `git grep -F` for `docker/sbx-releases#924` and for `sbx-releases-924`. Rewrite each reference to describe the sbx check, including [[lat.md/development#Development#Testing]], the intro of [[kits]], AGENTS.md ("Commands", "Always validate the sandbox kits before finishing"), CONTRIBUTING.md ("Validate the kits before you finish"), the `validate` comment in the [[Makefile]] and the docstring of [[tests/test_kits.py]].
    - Delete this page and its index line.

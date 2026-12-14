@@ -37,11 +37,11 @@ md2okf -o wikis/handbook docs/handbook/ # once `make install` has run
 ```
 
 markdownlint needs `brew install markdownlint-cli2`; yamllint and ruff run via
-`uv tool run`, and cspell and lat (`lat.md@0.13.11`) via `npx`, so none of them
+`uv tool run`, and cspell and lat (`lat.md@0.13.14`) via `npx`, so none of them
 needs a separate install. The lat hooks for Claude Code and Codex and the `lat`
 MCP server are different: they call a bare `lat`, so install it once with
-`npm install -g lat.md@0.13.11` if you use them.
-`make check-okf` needs `okfctl` 0.13.1: `brew install cwest/tap/okfctl`, or the
+`npm install -g lat.md@0.13.14` if you use them.
+`make check-okf` needs `okfctl` 0.15.0: `brew install cwest/tap/okfctl`, or the
 release binary when Homebrew offers another version (see "Checking the wiki").
 
 CI (`.github/workflows/ci.yml`) runs six jobs on every pull request: `lint`,
@@ -73,8 +73,8 @@ and overlay ownership, and the script checks that a mixin ships nothing owned by
 anyone but root and the agent.
 
 It needs Docker with Buildx and
-[kit-tck 3.0.0-m.12](https://github.com/docker/sandbox-kit-spec/releases/tag/v3.0.0-m.12),
-the spec version sbx 0.54.0 bundles; it needs no sbx daemon and no login. It
+[kit-tck 3.0.0-m.13](https://github.com/docker/sandbox-kit-spec/releases/tag/v3.0.0-m.13),
+the spec version sbx 0.56.0 bundles; it needs no sbx daemon and no login. It
 creates a `docker-container` Buildx builder called `md2okf-kits` if none is
 named in `KIT_BUILDER`, because exporting an OCI layout needs one. A cold run
 pulls the frontend and the base images, so it is not offline. It builds
@@ -270,8 +270,8 @@ strips frontmatter: `merkleokf` answers "did this change", `sizeokf` answers
 ## How the agent knows what to do
 
 The instructions come in two parts, shown here for Pi; the Claude Code and
-Codex kits carry the same two parts, ported, in the places their agents read
-them (see each kit's `README.md`). `kits/md2okf-pi/files/home/.pi/agent/AGENTS.md`
+Codex kits carry the same two parts in the places their agents read them (see
+each kit's `README.md`). `kits/md2okf-pi/files/home/.pi/agent/AGENTS.md`
 holds what every task must respect: the OKF conventions, the directories the
 agent may write to, and the rule that `SPEC.md` outranks both. Each task's
 procedure lives in a skill of its own. Task skill today: `compile-okf`. Tool
@@ -279,6 +279,14 @@ skills: `inspect-md`, `inspect-okf`, `size-okf`, `merkle-okf`, `curate-okf` — 
 tool gets a skill, not an `AGENTS.md` section. The sandbox also installs the
 `context7-docs` skill via `@upstash/context7-pi` for library docs lookups. A
 new task gets a new directory rather than more rules in `AGENTS.md`.
+
+The first part is not written by hand in any kit. `templates/system-prompt.md`
+is its one source: a Markdown body with a few Jinja2 variables, and one preset
+per agent in its frontmatter. `make prompts` (`scripts/render-prompts.py`)
+renders it into Pi's `AGENTS.md` and into the `agent-context@2` body of the
+Claude Code and Codex descriptors, and the output is committed. To change the
+instructions, edit the template and run `make prompts`; `make lint` fails while
+a kit is stale. The skills are still kept per kit.
 
 A skill is a directory holding a `SKILL.md` — YAML frontmatter with a `name` and
 `description`, then the instructions, plus any scripts it needs. Pi picks skills
@@ -343,11 +351,11 @@ else is searched, and a missing spec exits `2`. There is no override, so a
 bundle copied elsewhere to try something out is checked in place, against the
 same spec.
 
-The sandbox installs okfctl 0.13.1, pinned by digest in each kit's recipe, and
+The sandbox installs okfctl 0.15.0, pinned by digest in each kit's recipe, and
 the gate is written against that release; it does not check the version
-itself. On the host, `okfctl version` must report 0.13.1 too. If Homebrew
-offers another release, install the 0.13.1 binary from its
-[GitHub release](https://github.com/cwest/okfctl/releases/tag/v0.13.1)
+itself. On the host, `okfctl version` must report 0.15.0 too. If Homebrew
+offers another release, install the 0.15.0 binary from its
+[GitHub release](https://github.com/cwest/okfctl/releases/tag/v0.15.0)
 instead. The check sits outside `make lint` and outside CI because `okf/` is
 generated.
 

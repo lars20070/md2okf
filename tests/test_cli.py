@@ -743,47 +743,12 @@ def test_claude_dry_run_resolves_its_own_sandbox_kit_workbench_and_argv(tmp_path
     ) in out
     sessions = isolated_state / "xdg-state" / "md2okf" / "claude" / "sessions"
     assert f" {sessions}:/home/agent/.claude/projects\n" in out
-    body = len(resources.kit_instructions("claude"))
     assert (
         f"sbx exec {CLAUDE_SANDBOX} -- claude -p --output-format stream-json --verbose "
-        "--permission-mode bypassPermissions --strict-mcp-config "
-        f"--append-system-prompt '<md2okf instructions: {body} characters>' 'Load the compile-okf skill: "
+        "--permission-mode bypassPermissions --strict-mcp-config 'Load the compile-okf skill: "
         "read ~/.claude/skills/compile-okf/SKILL.md"
     ) in out
-    assert "# OKF Wiki Maintainer" not in out
     assert claude.calls == []
-
-
-# --- Workaround for docker/sbx-releases#878 ----------------------------------
-#
-# Remove this block with the workaround (lat.md/upstream/sbx-releases-878.md).
-
-
-# @lat: [[sbx-releases-878#Workaround]]
-def test_codex_dry_run_abbreviates_only_the_injected_contract(tmp_path, capsys, isolated_state, fake_sbx, monkeypatch):
-    monkeypatch.setenv("MD2OKF_AGENT", "codex")
-    doc = _md(tmp_path)
-    assert cli.main(["--dry-run", "-o", str(tmp_path / "out"), str(doc)]) == 0
-    out = capsys.readouterr().out
-    assert "-c 'developer_instructions=<md2okf instructions: " in out
-    assert "# OKF Wiki Maintainer" not in out
-    assert "'$compile-okf Compile " in out
-    assert fake_sbx.calls == []
-
-
-@pytest.mark.parametrize("mode", [[], ["--dry-run"]])
-def test_an_unreadable_kit_contract_exits_2_before_any_sbx_or_workbench_work(
-    tmp_path, capsys, isolated_state, claude, monkeypatch, mode
-):
-    def broken(agent):
-        raise resources.ResourcesError(f"the {agent} kit descriptor (x.yaml) has no agent-context@2 entry")
-
-    monkeypatch.setattr(resources, "kit_instructions", broken)
-    doc = _md(tmp_path)
-    assert cli.main([*mode, "-o", str(tmp_path / "out"), str(doc)]) == 2
-    assert "the claude kit descriptor (x.yaml)" in capsys.readouterr().err
-    assert claude.calls == []
-    assert not workbench.Workbench.default("claude").root.exists()
 
 
 def _write_a_claude_page() -> None:

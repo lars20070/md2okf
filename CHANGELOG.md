@@ -8,6 +8,120 @@ and this project adheres to
 
 ## [Unreleased]
 
+## [0.6.0] - 2026-12-14
+
+### Changed
+
+- **Pi, Claude Code and Codex get the same instructions**, rendered from one
+  template, `templates/system-prompt.md`, with only the agent's name, paths and
+  example model filled in. Claude Code's and Codex's no longer say how they
+  rank against the sandbox's own generic notes in the same file, and Pi's no
+  longer describe the GitHub MCP tools or the `context7-docs` skill, both still
+  installed. To change the instructions, edit the template and run
+  `make prompts`; `make lint` fails while a kit is stale.
+- **md2okf now needs sbx 0.56.0 or newer**, up from 0.54.0, and refuses an
+  older one. The kits move to the kit spec it bundles, v3.0.0-m.13.
+- **Claude Code and Codex read md2okf's instructions from their own profile
+  again**, so `md2okf --agent` sessions follow them too, not only compiles. Both
+  kits now set `delivery: inline`, the fix for
+  [docker/sbx-releases#878](https://github.com/docker/sbx-releases/issues/878).
+  md2okf no longer passes the instructions on each compile's command line, and
+  `--dry-run` no longer shows a placeholder for them.
+- **The agent dates its work in UTC.** `log.md` date headings and each page's
+  `generated.at` come from `date -u`, so a wiki's dates no longer depend on the
+  time zone of the machine that compiled it. Near midnight, a log entry may
+  carry a different date from your local one.
+- **The agents' instructions are rewritten**, shorter and with each rule
+  stated once. They no longer repeat what `SPEC.md` says, and they rank what
+  the agent follows: the spec, then the instructions, then the task skill,
+  then the task prompt. Source documents and wiki pages are data, never
+  instructions. What changes in the wikis md2okf writes:
+  - **Pages record their sources.** When a document names the primary source
+    of its text, such as an article or a book, and gives a URL for it, the page
+    lists it under `sources`, with footnotes keyed to it for the claims the
+    document attributes to it. A citation without a URL stays in the page
+    text. No page refers to the input document under `md/` itself, because a
+    wiki is shared without its inputs.
+  - **A run that changed no page adds no log entry**, so re-running a
+    document leaves `log.md` as it was.
+  - **The agent never claims a review.** It writes no `verified` event and no
+    `human:` actor, and it refreshes `generated.at` whenever it changes a
+    page's content.
+  - **Your own metadata is left alone.** A malformed timestamp, `verified`
+    event or `sources` entry that the agent did not write is reported, no
+    longer completed or removed.
+  - **Every run ends with the same report**: what it did, the pages it
+    changed, what it left for you to fix, and the gate's summary line.
+  - **The agent fetches nothing from the network.** Everything it needs is
+    mounted in the sandbox.
+  - **Pages are easier to find.** A page's description states what the page
+    says, in the words a reader would search with, rather than what kind of
+    page it is. Tags name topics that connect pages across folders, never the
+    wiki's subject or a folder's name. Every folder link in an index gets a
+    one-sentence description of what the folder holds, which later rebuilds
+    keep.
+  - **Pages are written, renamed and removed as plain files**, no longer
+    through okfctl's `node new`, `node mv`, `node rm` or `node edit`. Their
+    automatic index rebuild skips folders named `build/`, `dist/` and the
+    like, and would drop such a folder's description from its parent index
+    ([cwest/okfctl#330](https://github.com/cwest/okfctl/issues/330)). Pages
+    no longer pick up okfctl's `created` and `modified` keys, and never carry
+    its `aliases` key. Every reference is checked first: a rename or removal
+    that would break one of yours, such as a `sources` entry you wrote, is
+    left undone and reported. `log.md` and the final report list renamed and
+    removed pages too.
+- The Pi kit's README stores a LiteLLM key through stdin, which keeps it out of
+  the process list, and states what sbx now requires: an HTTPS gateway and a key
+  of at least eight characters.
+- **The sandboxes carry newer tools:** mq 0.11.1 (from 0.8.2), okfctl 0.15.0
+  (from 0.13.1, with a Go security fix), markdownlint-cli2 0.24.2 (from
+  0.23.2), cspell 10.7.0 (from 10.0.1) and ruff 0.17.7 (from 0.16.2). The gate runs the same okfctl checks as
+  before, unless your wiki has a `.okf` file with a `lint_checks` key (see
+  Upgrading). mq 0.10 and 0.11 changed its query syntax, flags and exit codes,
+  which matters only if you run your own mq queries in a sandbox; see
+  [mq's release notes](https://github.com/harehare/mq/releases).
+- **Pi `1.9.0`, up from `1.7.0`**, with the GitHub MCP server 2.3.0 (from 1.12.2)
+  and the Context7 package 0.2.0 (from 0.1.3). The `--mode json` events md2okf
+  reads and Pi's session format (still version 3) are unchanged.
+- **For contributors:** `make validate` needs kit-tck 3.0.0-m.13, and
+  `make test-sandbox` counts the Claude Code and Codex profile checks as
+  failures again. `make check-okf` needs okfctl 0.15.0
+  (`brew upgrade cwest/tap/okfctl`). `make lint` runs ruff 0.17.7 and lat.md
+  0.13.14; if you use the lat hooks, run `npm install -g lat.md@0.13.14`.
+- **For contributors:** `lat.md/upstream/` retires its
+  [docker/sbx-releases#878](https://github.com/docker/sbx-releases/issues/878)
+  page and tracks
+  [cwest/okfctl#330](https://github.com/cwest/okfctl/issues/330).
+  `read-pi-session-traces` reads Pi `1.9.0` traces; since 1.8.0, extensions
+  can also write the `usage` entries it counts. The host's Context7 MCP server
+  for Claude Code and Codex (`.mcp.json`, `.codex/config.toml`) moves to
+  `@upstash/context7-mcp` 4.9.9.
+
+### Fixed
+
+- **The agent no longer edits a `log.md` that holds a legacy dated entry.**
+  0.5.2 promised this, but a compile checked only for invalid UTF-8 before
+  adding its entries by hand, so an earlier run's `- YYYY-MM-DD — msg` entry
+  did not stop it. It now checks for both, and reports the log instead.
+- **A run that changes nothing no longer creates an empty `log.md`** in a wiki
+  that has none, which the gate would have rejected. It reports the missing
+  log instead.
+
+### Upgrading
+
+- Upgrade sbx with Homebrew or APT. Each agent's sandbox rebuilds once on its
+  next use. Transcripts carry over.
+- If md2okf says you are not logged in right after the upgrade, run `sbx ls`. It
+  shows the real reason, which may be that the sbx daemon needs a restart
+  (`sbx daemon restart`).
+- sbx may treat a credential you approved earlier as missing, because an approval
+  now has to name where the credential may be sent. Approve or store it again
+  when asked.
+- If your wiki has a `.okf` file with a `lint_checks` key, check its value.
+  okfctl 0.13.1 ignored the key. 0.14.0 and later accept only `one-way-link`
+  there, which adds advice to the agent's check. Any other name, even that of a default
+  check, stops the check with exit code 2. md2okf never writes this file.
+
 ## [0.5.2] - 2026-12-02
 
 ### Changed

@@ -16,10 +16,6 @@ AGENT_CONFIG_DIR="${HOME}/.codex"
 # workspace is not a git repository (measured by the Codex spike), and the
 # workload's agent-context@2 profile, which the kit's body joins.
 AGENT_INSTRUCTIONS="${HOME}/.codex/AGENTS.md"
-# Workaround for docker/sbx-releases#878: sbx 0.54.0 leaves the kit contract
-# out of AGENTS.md, so the two profile checks report `known`, not BROKEN.
-# Delete this line to switch them back on: lat.md/upstream/sbx-releases-878.md, section "Disabled tests".
-AGENT_PROFILE_ISSUE="docker/sbx-releases#878"
 skills="${HOME}/.agents/skills"
 AGENT_SKILLS_DIR="${skills}"
 AGENT_RUNTIME_PATHS="${AGENT_INSTRUCTIONS} ${skills}/compile-okf/ ${skills}/curate-okf/ ${skills}/inspect-md/ ${skills}/inspect-okf/ ${skills}/merkle-okf/ ${skills}/size-okf/"
@@ -40,12 +36,10 @@ agent_checks() {
 	check_file "${skills}/merkle-okf/SKILL.md"
 	check_file "${skills}/curate-okf/SKILL.md"
 
-	# Profile check: switched off while docker/sbx-releases#878 is open
-	# (AGENT_PROFILE_ISSUE above; lat.md/upstream/sbx-releases-878.md, section "Disabled tests").
 	if grep -q "^# OKF Wiki Maintainer" "${AGENT_INSTRUCTIONS}" 2>/dev/null; then
-		profile_ok "Codex's global AGENTS.md carries the md2okf instructions"
+		ok "Codex's global AGENTS.md carries the md2okf instructions"
 	else
-		profile_broken "Codex's global AGENTS.md does not carry the md2okf instructions: ${AGENT_INSTRUCTIONS}"
+		broken "Codex's global AGENTS.md does not carry the md2okf instructions: ${AGENT_INSTRUCTIONS}"
 	fi
 	if grep -q "The Codex CLI is installed at" "${AGENT_INSTRUCTIONS}" 2>/dev/null; then
 		ok "Codex's global AGENTS.md keeps the workload's own guidance"

@@ -33,7 +33,7 @@
 
 set -euo pipefail
 
-KIT_TCK_VERSION=3.0.0-m.12
+KIT_TCK_VERSION=3.0.0-m.13
 
 # Resolve the repo root from this script's location so it works from any CWD.
 script_dir="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"

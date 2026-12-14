@@ -108,9 +108,10 @@ split each document. All file and folder names are kebab-case.
   when.
 - Every folder, including the root, has an `index.md` that lists the pages
   and folders directly inside it. The agent generates these files with
-  `okfctl index build --no-ignore` rather than writing them by hand. Each folder link
-  ends with a short summary okfctl derives from the pages, such as
-  `(3 concepts · Chapter)`.
+  `okfctl index build --no-ignore` rather than writing them by hand, so each
+  page entry repeats the page's `title` and `description`. Each folder link
+  carries a one-sentence description the agent writes, followed by a short
+  summary okfctl derives from the pages, such as `(3 concepts · Chapter)`.
 - Only the root `index.md` has frontmatter. It declares `okf_version`, the
   version of the OKF specification the wiki follows. You may add a `title`,
   a `description`, a `license` or keys of your own beside it (OKF §8.1):

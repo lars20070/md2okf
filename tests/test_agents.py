@@ -6,7 +6,7 @@ from pathlib import Path
 
 import pytest
 
-from md2okf import agents, resources, sandbox, workbench
+from md2okf import agents, sandbox, workbench
 from md2okf.protocols import claude as claude_protocol
 from md2okf.protocols import codex as codex_protocol
 from md2okf.protocols import pi as pi_protocol
@@ -215,8 +215,6 @@ def test_claude_compile_args():
         "--permission-mode",
         "bypassPermissions",
         "--strict-mcp-config",
-        "--append-system-prompt",
-        resources.kit_instructions("claude"),
         "do it",
     ]
 
@@ -300,8 +298,6 @@ def test_codex_compile_args():
         "--dangerously-bypass-approvals-and-sandbox",
         "-c",
         "mcp_servers.mcp-gateway.enabled=false",
-        "-c",
-        "developer_instructions=" + agents._toml_string(resources.kit_instructions("codex")),
         "do it",
     ]
 
@@ -373,103 +369,3 @@ def test_codex_anything_but_a_clean_login_is_not_ready(monkeypatch, returncode, 
         lambda _name, argv: __import__("subprocess").CompletedProcess(argv, returncode, stdout, stderr),
     )
     assert agents.CODEX.check_credentials(CODEX_SANDBOX) is not None
-
-
-# --- Workaround for docker/sbx-releases#878 ----------------------------------
-#
-# Remove this block with the workaround (lat.md/upstream/sbx-releases-878.md).
-
-_TOML_HARD = 'line one\nsay "hi" C:\\path\ttab \x7f \x00 \U0001F600 é\n'
-
-
-# @lat: [[sbx-releases-878#Workaround]]
-@pytest.mark.parametrize("agent", ["claude", "codex"])
-def test_the_kit_instructions_are_the_whole_authoring_contract(agent):
-    body = resources.kit_instructions(agent)
-    assert body.startswith("# OKF Wiki Maintainer\n")
-    assert f"generated: {{ by: {agent}/" in body
-    assert body.endswith("\n")
-    assert not body.endswith("\n\n")
-
-
-def test_the_reader_never_takes_a_later_capabilitys_body():
-    descriptor = (
-        "capabilities:\n"
-        "  - type: com.docker.sandbox/agent-context@2\n"
-        "    config: {}\n"
-        "  - type: com.docker.sandbox/other@1\n"
-        "    config:\n"
-        "      content: |\n"
-        "        not ours\n"
-    )
-    assert resources.context_body(descriptor) is None
-
-
-@pytest.mark.parametrize(
-    "descriptor",
-    [
-        "capabilities: []\n",
-        "capabilities:\n  - type: com.docker.sandbox/agent-context@2\n    config:\n      content: |\n",
-        "capabilities:\n  - type: com.docker.sandbox/agent-context@2\n    config:\n      content: |\n\n   \n",
-        "capabilities:\n  - type: com.docker.sandbox/agent-context@2\n    config:\n      content: |\nother: 1\n",
-    ],
-)
-def test_the_reader_reports_a_missing_or_empty_body_as_none(descriptor):
-    assert resources.context_body(descriptor) is None
-
-
-def test_the_reader_keeps_inner_blank_lines_and_clips_the_end():
-    descriptor = (
-        "capabilities:\n"
-        "  - type: com.docker.sandbox/agent-context@2\n"
-        "    config:\n"
-        "      content: |\n"
-        "        # Title\n"
-        "\n"
-        "          indented\n"
-        "        end\n"
-        "\n"
-        "  - type: com.docker.sandbox/other@1\n"
-    )
-    assert resources.context_body(descriptor) == "# Title\n\n  indented\nend\n"
-
-
-def test_an_unreadable_kit_body_names_the_agent_and_descriptor(tmp_path, monkeypatch):
-    kit = tmp_path / "md2okf-claude"
-    kit.mkdir()
-    (kit / "md2okf-claude.yaml").write_text("capabilities: []\n", encoding="utf-8")
-    monkeypatch.setattr(resources, "kit_dir", lambda _agent: kit)
-    resources.kit_instructions.cache_clear()
-    try:
-        with pytest.raises(resources.ResourcesError, match=r"the claude kit descriptor .*md2okf-claude\.yaml"):
-            resources.kit_instructions("claude")
-    finally:
-        resources.kit_instructions.cache_clear()
-
-
-@pytest.mark.parametrize("text", [_TOML_HARD, "plain"])
-def test_the_codex_override_is_a_toml_string_that_round_trips(text):
-    import tomllib
-
-    assert tomllib.loads("v = " + agents._toml_string(text))["v"] == text
-
-
-def test_the_codex_override_carries_the_real_contract_exactly():
-    import tomllib
-
-    argv = agents.CODEX.compile_args("do it")
-    override = argv[argv.index("do it") - 1]
-    key, _, value = override.partition("=")
-    assert key == "developer_instructions"
-    assert tomllib.loads("v = " + value)["v"] == resources.kit_instructions("codex")
-
-
-def test_abbreviate_shortens_only_the_injected_contract():
-    for agent in (agents.CLAUDE, agents.CODEX):
-        argv = agent.compile_args("the prompt")
-        shown = agents.abbreviate(argv)
-        assert shown[-1] == "the prompt"
-        assert len(shown) == len(argv)
-        assert sum(a != b for a, b in zip(argv, shown, strict=True)) == 1
-        assert any("<md2okf instructions: " in arg for arg in shown)
-    assert agents.abbreviate(agents.PI.compile_args("p")) == agents.PI.compile_args("p")

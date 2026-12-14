@@ -7,19 +7,24 @@ delivers, but neither reads what the agent is told to do.
 
 They run over every kits/md2okf-*/ directory, registered or not, so a kit being
 authored is held to the same rules before md2okf.agents ever offers it.
-Instruction and procedure files are checked in per agent rather than
-generated, which is exactly why these checks exist: hand-kept copies of the
-OKF authoring contract must not drift apart on what matters.
+The instructions are rendered from templates/system-prompt.md by
+scripts/render-prompts.py and committed, and `make lint` fails while a kit is
+stale; the skills and their scripts are still checked in per agent. Either
+way each kit carries its own copy of the OKF authoring contract, and these
+checks keep the copies from drifting apart on what matters.
 """
 
 from __future__ import annotations
 
+import importlib.util
 import re
 from pathlib import Path
+from types import ModuleType
 
 import pytest
 
-_KITS_ROOT = Path(__file__).resolve().parents[1] / "kits"
+_REPO_ROOT = Path(__file__).resolve().parents[1]
+_KITS_ROOT = _REPO_ROOT / "kits"
 _KIT_PREFIX = "md2okf-"
 
 
@@ -76,8 +81,8 @@ _ALL_SKILLS = ("compile-okf", "curate-okf", "inspect-md", "inspect-okf", "merkle
 _GATE_DIRS = {agent: f"{root}/compile-okf/scripts" for agent, root in _SKILL_ROOTS.items()}
 
 # The parts of the OKF authoring contract every agent must be told, whatever
-# its instruction format. Each is a phrase the Pi kit states today; a port
-# that drops one has dropped the rule.
+# its instruction format. Each is a phrase templates/system-prompt.md states;
+# a render or a kit that drops one has dropped the rule.
 _SHARED_INVARIANTS = {
     "read the spec first": "At the start of every run, read `../SPEC.md`",
     "the spec wins": "the spec wins",
@@ -110,13 +115,19 @@ def _runtime_files(agent: str) -> list[Path]:
 
 
 def _context_body(agent: str) -> str:
-    """The descriptor's agent-context@2 body, dedented; empty when it declares none (Pi).
+    """The descriptor's agent-context@2 body, dedented; empty when it declares none (Pi)."""
+    return _context_body_of(_descriptor(agent))
+
+
+def _context_body_of(descriptor: str) -> str:
+    """The agent-context@2 body of descriptor text, dedented; empty when it declares none.
 
     Read as text rather than parsed, so no YAML dependency is needed: the body
     is the `content: |` block scalar after the capability's type line, which
     ends at the first line indented less than its own first line.
+    scripts/render-prompts.py writes the body by the same rule.
     """
-    lines = _descriptor(agent).splitlines()
+    lines = descriptor.splitlines()
     try:
         start = next(i for i, line in enumerate(lines) if line.strip() == "- type: com.docker.sandbox/agent-context@2")
     except StopIteration:
@@ -130,6 +141,20 @@ def _context_body(agent: str) -> str:
             break
         kept.append(line[indent:])
     return "\n".join(kept)
+
+
+def _render_prompts() -> ModuleType:
+    """scripts/render-prompts.py as a module: its name has a hyphen, so it is loaded by path.
+
+    Only splice() is used, which needs the standard library alone; the
+    script imports jinja2 and PyYAML inside render().
+    """
+    spec = importlib.util.spec_from_file_location("render_prompts", _REPO_ROOT / "scripts" / "render-prompts.py")
+    assert spec
+    assert spec.loader
+    module = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(module)
+    return module
 
 
 def _instruction_text(agent: str) -> str:
@@ -311,6 +336,32 @@ def test_every_descriptor_pins_one_frontend_and_schema_3(agent):
     assert '\nschemaVersion: "3"\n' in _descriptor(agent)
 
 
+@pytest.mark.parametrize("agent", sorted(_RUNTIME_PROFILES))
+def test_every_mixin_delivers_its_instructions_inline(agent):
+    """Leaving `delivery` out is valid, but then the contract never reaches the agent's profile."""
+    entry = _descriptor(agent).split("- type: com.docker.sandbox/agent-context@2\n", 1)[1]
+    config = entry.split("content: |\n", 1)[0]
+    assert "delivery: inline" in [line.strip() for line in config.splitlines()]
+
+
+# A prompt with what a block scalar must survive: blank lines, a line
+# indented deeper than the first, and a list item that continues.
+_SAMPLE_PROMPT = "# Title\n\nFirst paragraph.\n\n    indented code\n- item\n  continued\n\nLast line.\n"
+
+
+@pytest.mark.parametrize("agent", sorted(_RUNTIME_PROFILES))
+def test_the_prompt_writer_and_reader_agree(agent):
+    """render-prompts.py writes the body by the rule _context_body reads it by, and touches nothing above it."""
+    splice = _render_prompts().splice
+    descriptor = _descriptor(agent)
+    assert splice(descriptor, _context_body(agent) + "\n") == descriptor, "writing the body back changed the file"
+    written = splice(descriptor, _SAMPLE_PROMPT)
+    assert _context_body_of(written) == _SAMPLE_PROMPT.rstrip("\n")
+    head = descriptor[: descriptor.index("content: |\n", descriptor.index("agent-context@2"))]
+    assert written.startswith(head), "the splice changed a line above the body"
+    assert all(line == line.rstrip() for line in written.splitlines()), "a blank line kept its indent"
+
+
 @pytest.mark.parametrize("agent", _KITS)
 def test_no_descriptor_references_an_arg(agent):
     """Placeholders are found by text search, comments included, and no kit declares an arg."""
@@ -352,7 +403,7 @@ def _recipe(agent: str) -> str:
     return (_kit(agent) / f"md2okf-{agent}.dockerfile").read_text(encoding="utf-8")
 
 
-# The okfctl release each recipe downloads, e.g. ".../download/v0.13.1/okfctl_0.13.1_linux_${TARGETARCH}.tar.gz".
+# The okfctl release each recipe downloads, e.g. ".../download/v0.15.0/okfctl_0.15.0_linux_${TARGETARCH}.tar.gz".
 _OKFCTL_URL = re.compile(
     r"https://github\.com/cwest/okfctl/releases/download/v(?P<tag>[0-9.]+)/okfctl_(?P<version>[0-9.]+)_linux_\$\{TARGETARCH\}\.tar\.gz"
 )
@@ -398,7 +449,7 @@ def test_every_gate_script_is_made_executable(agent):
 # The okfctl commands that walk the bundle. okfctl's default walk skips build/,
 # dist/, vendor/ and other "derived" directory names at any depth; the spec
 # excludes only dot-paths, so every walk must pass --no-ignore.
-_OKFCTL_WALK = re.compile(r"okfctl\s+(?:index\s+build|index\s+check|validate|lint|analyze)\b")
+_OKFCTL_WALK = re.compile(r"okfctl\s+(?:index\s+build|index\s+check|validate|lint|analyze|search|graph\s+export)\b")
 
 
 def _okfctl_walks_in_markdown(text: str) -> list[str]:
@@ -440,11 +491,15 @@ def test_every_okfctl_walk_passes_no_ignore(agent):
 
 def test_the_okfctl_walk_finder_sees_code_and_skips_names():
     markdown = (
-        "Run `okfctl lint` now.\n\n"
+        "Run `okfctl lint` now, then `okfctl search --field tag x .`.\n\n"
         '```bash\nokfctl index build "$PWD"\n```\n\n'
         "okfctl validate is named here.\n"
     )
-    assert _okfctl_walks_in_markdown(markdown) == ['okfctl index build "$PWD"', "okfctl lint"]
+    assert _okfctl_walks_in_markdown(markdown) == [
+        'okfctl index build "$PWD"',
+        "okfctl lint",
+        "okfctl search --field tag x .",
+    ]
     script = (
         "# okfctl lint in a comment\n"
         'echo "== okfctl validate =="\n'

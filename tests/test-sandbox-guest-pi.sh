@@ -16,14 +16,40 @@ AGENT_INSTRUCTIONS="${HOME}/.pi/agent/AGENTS.md"
 AGENT_RUNTIME_PATHS="${HOME}/.pi/agent/AGENTS.md ${HOME}/.pi/agent/skills"
 
 # Exact pins in kits/md2okf-pi (Pi through the image digest in the recipe).
-EXPECTED_PI_VERSION=1.7.0
-EXPECTED_GITHUB_MCP_VERSION=1.12.2
-EXPECTED_CONTEXT7_PI_VERSION=0.1.3
+EXPECTED_PI_VERSION=1.9.0
+EXPECTED_GITHUB_MCP_VERSION=2.3.0
+EXPECTED_CONTEXT7_PI_VERSION=0.2.0
 
 # Set by test-sandbox.sh from the host's REQUIRE_GITHUB. 1 turns "no GitHub
 # secret bound" from a skip into a failure, which is how a release certifies
 # the authenticated GitHub MCP path.
 REQUIRE_GITHUB="${REQUIRE_GITHUB:-0}"
+
+# The Context7 extension loads and registers its tools. `pi list` and the files
+# on disk look the same when its import fails, so a throwaway extension asks Pi
+# itself. RPC mode with stdin closed starts a session and ends it: no model call
+# and no Context7 call.
+context7_tool_check() {
+	probe_dir="$(mktemp -d)"
+	cat >"${probe_dir}/probe.ts" <<'EOF'
+import { writeFileSync } from "node:fs";
+export default function (pi: any) {
+	pi.on("session_start", () => {
+		writeFileSync(process.env.MD2OKF_TOOLS_OUT!, JSON.stringify(pi.getAllTools()));
+	});
+}
+EOF
+	probe_output="$(MD2OKF_TOOLS_OUT="${probe_dir}/tools.json" timeout 60 \
+		pi --mode rpc --no-session --no-mcp --offline -e "${probe_dir}/probe.ts" 2>&1 </dev/null)"
+	if jq -e 'any(.[]; .name == "resolve-library-id")
+		and any(.[]; .name == "query-docs" and .parameters.properties.version != null)' \
+		"${probe_dir}/tools.json" >/dev/null 2>&1; then
+		ok "Pi registers the Context7 tools, query-docs with its version argument"
+	else
+		broken "Pi does not register the Context7 tools as expected: ${probe_output}"
+	fi
+	rm -rf "${probe_dir}"
+}
 
 # `jq -e FILTER FILE`, reported as one check.
 check_jq() {
@@ -86,6 +112,11 @@ agent_checks() {
 		echo "MISSING context7-docs SKILL.md under ~/.pi/agent/npm"
 		failures=$((failures + 1))
 	fi
+	# The installed package, not only the pin in settings.json.
+	check_jq "context7-pi is ${EXPECTED_CONTEXT7_PI_VERSION}" \
+		".version == \"${EXPECTED_CONTEXT7_PI_VERSION}\"" \
+		"${c7_skill%/skills/context7-docs/SKILL.md}/package.json"
+	context7_tool_check
 
 	# Credentials (the kit's credential@1). Automates the manual check in the
 	# README. Never print the value — case-match and report only a verdict.

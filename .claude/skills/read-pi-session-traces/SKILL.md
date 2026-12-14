@@ -12,7 +12,7 @@ it whole. The command streams records, projects only allowlisted fields, clips
 large fields, and caps total output at 20,000 characters unless `--unlimited`
 is explicit.
 
-This skill is pinned to Pi `1.7.0`, the version in `md2okf-pi`'s image
+This skill is pinned to Pi `1.9.0`, the version in `md2okf-pi`'s image
 (`kits/md2okf-pi/md2okf-pi.dockerfile`). Unknown
 entry, role, and block types are metadata only. Read
 [`references/schema.md`](references/schema.md) when field-level interpretation
@@ -85,7 +85,7 @@ There are no generated continuation commands. Calculate them from counts:
   `--before 0 --after N`. That id prints again, as the new anchor. Add
   `--leaf ID` when preserving a non-default branch matters.
 
-## Pi 1.7.0 traps
+## Pi 1.9.0 traps
 
 - The header is not a tree node. A session may have several leaves, plus
   cycles, orphans, or duplicate ids in malformed files.
@@ -95,7 +95,7 @@ There are no generated continuation commands. Calculate them from counts:
 - Tool `details` are opaque metadata. A recorded `fullOutputPath` is reported
   but never opened; a bash `fullOutputError` says why a path is missing.
 - Assistant messages, tool results, compactions, branch summaries, and
-  standalone `usage` entries (such as cache warming) are the Pi 1.7.0 usage
+  standalone `usage` entries (such as cache warming) are the Pi 1.9.0 usage
   carriers. `inspect` reports a total plus sums by source and model. Unknown
   future entries are not counted as usage.
 - System messages carry the prompt and tool loadout. Only section names and
