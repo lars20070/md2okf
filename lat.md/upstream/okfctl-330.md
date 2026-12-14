@@ -4,10 +4,10 @@
 
 ## Status
 
-Filed by md2okf; okfctl has not responded yet.
+Filed by md2okf; still open, with no reply, when the kits moved to 0.15.0, which still reproduces it.
 
 - **State:** open
-- **Affects:** okfctl 0.14.0 (the kits' pin) and 0.15.0
+- **Affects:** okfctl 0.14.0 and 0.15.0 (the kits' pin)
 - **Fixed in:** no fixing release confirmed
 - **Filed:** 2026-12-14
 - **Last checked:** 2026-12-14

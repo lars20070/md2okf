@@ -338,7 +338,8 @@ capabilities:
           review.
         - Keep every key you did not write exactly as it is, at any level, including
           the owner's `verified` and `sources` entries. Add no keys beyond those these
-          instructions name.
+          instructions name. Never add `aliases`, okfctl's extension key: another
+          name the source gives for the topic stays in the page text, as written.
 
         ### Titles, descriptions and tags
 

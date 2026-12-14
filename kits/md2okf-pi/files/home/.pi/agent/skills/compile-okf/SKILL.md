@@ -82,9 +82,9 @@ below.
    update any sentence that no longer covers its directory (see "Titles,
    descriptions and tags" in your instructions). After any later rebuild,
    gate repairs included, run the list again.
-7. **Append to `log.md`** at the wiki root under today's date, one entry per page you created
-   or updated; in a new wiki, the first entry replaces the placeholder line
-   `init-okf.sh` left. Take the date from the environment, never from memory:
+7. **Append to `log.md`** at the wiki root under today's date, one entry for
+   each page your instructions' "Change log" lists; in a new wiki, the first
+   entry replaces the placeholder line `init-okf.sh` left. Take the date from the environment, never from memory:
 
    ```bash
    date -u +%F
